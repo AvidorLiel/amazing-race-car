@@ -1,0 +1,11 @@
+# Getting back on the road (src/control/recovery.py). Not measured on the real car yet.
+recovery:
+  reverse_pct: 35.0        # [GUESS] speed % backward. The link never allows more than max_reverse_pct
+  lost_s: 0.12             # [estimated] off the road or blind this long: stop and back up
+  pause_s: 0.25            # [GUESS] stand still before changing direction, easier on the motor
+  min_back_cm: 4.0         # [estimated]
+  max_back_cm: 14.0        # [estimated] there is no camera at the back, so never more than this
+  max_tries: 3             # then stop and wait for a person
+  fresh_start_cm: 25.0     # after driving this far, the count of tries starts again
+  aligned_deg: 25.0        # [estimated] close enough to the direction of the road to go on
+  other_lane_cm: 4.0       # a road this far from the one we were on is another lane: ignore it

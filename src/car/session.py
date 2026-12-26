@@ -14,6 +14,7 @@ from src.control.keyboard import apply_key, lower
 from src.control.lane_driver import LaneDriver
 from src.core.types import WHEEL_STRAIGHT
 from src.perception.overlay import draw_lane, draw_obstacles
+from src.perception.road_overlay import draw_road
 from src.recorder.run_recorder import RunRecorder, Telemetry
 
 QUIT_KEYS = (ord("q"), 27)
@@ -68,7 +69,9 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
             if not armed:
                 wheel, speed = WHEEL_STRAIGHT, 0.0
             telemetry = describe(driver, frame, armed)
-            shown = draw_lane(frame, driver.estimate, driver.view(frame))
+            road = getattr(driver, "road", None)
+            shown = draw_road(frame, road, driver.view(frame)) if road is not None else frame
+            shown = draw_lane(shown, driver.estimate, driver.view(frame))
             if driver.obstacles:
                 draw_obstacles(shown, driver.obstacles, telemetry.behavior)
         speed = link.limit_speed(speed)

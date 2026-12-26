@@ -25,7 +25,7 @@ class CarModel:
         if not (math.isfinite(wheel_pct) and math.isfinite(speed_pct)):
             raise ValueError("wheel and speed must be finite numbers")
         arrival = self.time_s + self._config.command_latency_s
-        self._pending.append((arrival, _clamp(wheel_pct), _clamp(speed_pct)))
+        self._pending.append((arrival, _clamp(wheel_pct), max(-100.0, min(100.0, speed_pct))))
 
     def target_speed(self, speed_pct: float) -> float:
         if speed_pct < self._config.min_moving_speed_pct:
@@ -41,7 +41,8 @@ class CarModel:
         while self._pending and self._pending[0][0] <= self.time_s + TIME_EPS:
             self._last_command_s, self._wheel_pct, self._speed_pct = self._pending.popleft()
         timed_out = self.time_s - self._last_command_s > self._config.watchdog_s + TIME_EPS
-        target_speed = 0.0 if timed_out else self.target_speed(self._speed_pct)
+        target_speed = 0.0 if timed_out else math.copysign(
+            self.target_speed(abs(self._speed_pct)), self._speed_pct)
         c = self._config
         share = (self._wheel_pct - WHEEL_STRAIGHT) / WHEEL_STRAIGHT
         limit = c.max_steer_right_deg if share > 0 else c.max_steer_left_deg

@@ -105,15 +105,11 @@ def to_jpeg(snapshot: Snapshot, view: str) -> bytes:
 
 
 def draw(snapshot: Snapshot, view: str) -> np.ndarray:
-    road = snapshot.road
     if view == "raw":
         return snapshot.frame
     if view == "road" and snapshot.view is not None:
         return draw_from_above(snapshot)
-    if road is not None and road.found and snapshot.view is not None:
-        from src.perception.road_overlay import draw_road
-        return draw_road(snapshot.picture, road, snapshot.view)
-    return snapshot.picture
+    return snapshot.picture  # the driving loop already drew the road on it
 
 
 def draw_from_above(snapshot: Snapshot) -> np.ndarray:

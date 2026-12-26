@@ -22,6 +22,18 @@ Charge the car first. If it drops off Wi-Fi, Windows quietly returns to another 
 Turning circle to steering angle: `angle = atan(2 * 4.0 / diameter_cm)`, in degrees. Put it in
 `max_steer_left_deg` and `max_steer_right_deg` in `configs/sim.yaml`. 20 cm is about 22 degrees.
 
+## Borders, and getting back on the road
+
+`-m tools.car drive --race --speed 55` follows the middle between the two black borders. The road
+is painted green and its borders red. `--camera` is the older driver, which follows the dashes.
+
+With both, a car that leaves the road or loses sight of it stops, backs up at most 14 cm, and tries
+again, at most 3 times in a row. Then it stands still with `lost`. It cannot see behind it, so keep
+the space behind the sheet clear. Settings: `configs/recovery.yaml`. To turn driving backward off,
+set `max_reverse_pct: 0` in `configs/real.yaml`. In `commands.csv`, a negative speed is backward.
+
+If the car turns too late, raise `turn_early_s` in `configs/race.yaml` by 0.05 at a time (`--race`).
+
 ## Keys
 
 SPACE stop, Q or Esc quit, G go (with `--camera`). By hand: A/D steer, C center, W/S

@@ -5,10 +5,13 @@ import time
 from collections.abc import Callable
 
 from src.control.lane_driver import LaneDriver, load_driver_config, with_speed
+from src.control.recovery import SafeLaneDriver, SafeRaceDriver, load_recovery_config
 from src.core.config import SimConfig
 from src.core.types import WHEEL_STRAIGHT
+from src.planning.speed_profile import load_race_config
 
 DRIVER_CONFIG, RACE_CONFIG = "configs/driver.yaml", "configs/race.yaml"
+RECOVERY_CONFIG = "configs/recovery.yaml"
 MODES = ("race", "lane", "manual")
 HOLD_S = 0.5  # the page repeats a held button faster than this, or it counts as released
 
@@ -48,8 +51,8 @@ def build_driver(mode: str, sim: SimConfig, limit_pct: float, held: HeldButtons)
     settings = with_speed(load_driver_config(DRIVER_CONFIG), limit_pct, sim.car)
     if mode == "manual":
         return ManualDriver(settings, sim.car, sim.camera, held=held, speed_pct=limit_pct)
+    recovery = load_recovery_config(RECOVERY_CONFIG)
     if mode == "race":
-        from src.control.race_driver import RaceDriver
-        from src.planning.speed_profile import load_race_config
-        return RaceDriver(settings, sim.car, sim.camera, load_race_config(RACE_CONFIG))
-    return LaneDriver(settings, sim.car, sim.camera)
+        return SafeRaceDriver(settings, sim.car, sim.camera, load_race_config(RACE_CONFIG),
+                              recovery=recovery)
+    return SafeLaneDriver(settings, sim.car, sim.camera, recovery=recovery)

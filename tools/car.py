@@ -4,6 +4,7 @@
     python -m tools.car motor              wheels in the air: how much power moves the motor?
     python -m tools.car drive              drive by keyboard
     python -m tools.car drive --camera     drive by camera only (press G to start)
+    python -m tools.car drive --race       by camera, following the borders of the road
     python -m tools.car latency            on the floor: command-to-picture delay
 
 Add --fake to practice on a simulated car. `drive` saves the run in runs/<time>/.
@@ -29,12 +30,13 @@ from src.car.camera_stream import CameraStream, Capture, VideoLostError, open_ca
 from src.car.fake_car import FakeCar
 from src.car.link import NO_THROTTLE, CarLink, LinkConfig, load_link_config
 from src.car.session import LiveWindow, drive
-from src.control.lane_driver import LaneDriver, load_driver_config, with_speed
+from src.control.lane_driver import LaneDriver
 from src.core.config import load_config
 from src.core.types import WHEEL_STRAIGHT
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.simulator import Simulator
 from src.sim.track import load_track
+from src.web.drivers import RACE_CONFIG, RECOVERY_CONFIG, HeldButtons, build_driver
 
 SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG = ("configs/sim.yaml", "configs/real.yaml",
                                           "configs/driver.yaml")
@@ -239,9 +241,12 @@ def main() -> None:
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("what", choices=("check", "motor", "drive", "latency"))
     parser.add_argument("--camera", action="store_true", help="with drive: by camera only")
+    parser.add_argument("--race", action="store_true",
+                        help="with drive: by camera, following the borders of the road")
     parser.add_argument("--speed", type=float, default=30.0, help="speed %%")
     parser.add_argument("--fake", action="store_true", help="use a simulated car")
     args = parser.parse_args()
+    by_camera = args.camera or args.race
     config = load_link_config(LINK_CONFIG)
     if not 0 < args.speed <= config.max_speed_pct:
         parser.error(f"--speed must be above 0 and at most {config.max_speed_pct:.0f} "
@@ -256,8 +261,7 @@ def main() -> None:
             return open_car_video(config)
 
     def make_driver() -> LaneDriver:
-        settings = with_speed(load_driver_config(DRIVER_CONFIG), args.speed, sim.car)
-        return LaneDriver(settings, sim.car, sim.camera)
+        return build_driver("race" if args.race else "lane", sim, args.speed, HeldButtons())
 
     if args.what == "motor":
         config = replace(config, full_speed_byte=MOTOR_TOP_BYTE, max_speed_pct=100.0)
@@ -277,9 +281,9 @@ def main() -> None:
         if args.what == "latency":
             report_latency(measure_latency(link, stream, args.speed))
             return
-        configs = (SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG)
+        configs = (SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG, RECOVERY_CONFIG)
         with RunRecorder(new_run_folder(), config.fps, configs) as recorder:
-            drive(stream, link, LiveWindow("Car"), recorder, make_driver if args.camera else None)
+            drive(stream, link, LiveWindow("Car"), recorder, make_driver if by_camera else None)
             link.stop()
         print(f"saved {recorder.folder}")
         if recorder.dropped:

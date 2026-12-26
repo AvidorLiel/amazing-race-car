@@ -35,6 +35,7 @@ class LinkConfig:
     steer_right_byte: int
     full_speed_byte: int
     max_speed_pct: float
+    max_reverse_pct: float
 
     def __post_init__(self) -> None:
         if min(self.fps, self.send_hz, self.watchdog_s, self.video_timeout_s) <= 0:
@@ -51,6 +52,8 @@ class LinkConfig:
             raise ValueError("link.steer_center_byte must be between the left and right bytes")
         if not 0 <= self.max_speed_pct <= 100:
             raise ValueError("link.max_speed_pct must be between 0 and 100")
+        if not 0 <= self.max_reverse_pct <= 100:
+            raise ValueError("link.max_reverse_pct must be between 0 and 100")
 
 
 def load_link_config(path: str | Path) -> LinkConfig:
@@ -104,7 +107,8 @@ class CarLink:
             self._transmit(*self._command)
 
     def limit_speed(self, speed_pct: float) -> float:
-        return min(self._config.max_speed_pct, max(0.0, speed_pct))
+        """Negative is backward, which has its own limit."""
+        return min(self._config.max_speed_pct, max(-self._config.max_reverse_pct, speed_pct))
 
     def stop(self) -> None:
         self.send(WHEEL_STRAIGHT, 0.0)

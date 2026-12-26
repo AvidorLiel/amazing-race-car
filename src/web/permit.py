@@ -74,7 +74,7 @@ class SafeLink:
     def limit_speed(self, speed_pct: float) -> float:
         if not self._permit.number():
             return 0.0
-        return min(self.limit_pct, self._link.limit_speed(speed_pct))
+        return max(-self.limit_pct, min(self.limit_pct, self._link.limit_speed(speed_pct)))
 
     def send(self, wheel_pct: float, speed_pct: float) -> None:
         with self._lock:  # so nothing can slip in after the zero that stop() sends

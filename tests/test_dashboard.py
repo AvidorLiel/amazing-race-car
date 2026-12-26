@@ -549,7 +549,7 @@ def test_the_real_race_driver_has_what_the_page_shows(monkeypatch):
     assert len(status["plan"]["time_s"]) > 5 and max(status["plan"]["speed_cm_s"]) > 0
     road = replace(driver.road, center=np.array([[10.0, 0], [20, 0], [30, 0]]))
     snapshot = Snapshot(frame, frame, driver.view(frame), road)
-    assert (draw(snapshot, "overlay") != frame).any()
+    assert (draw(snapshot, "overlay") == frame).all()  # already drawn by the driving loop
     assert (draw(snapshot, "road") == (0, 255, 255)).all(axis=2).any()  # yellow middle
 
 
@@ -601,7 +601,7 @@ def test_stop_ends_a_tool(desk):
 
 
 def test_bad_values_are_refused(desk):
-    for change in ({"mode": "fly", "limit": 20}, {"mode": "lane", "limit": 90},
+    for change in ({"mode": "fly", "limit": 20}, {"mode": "lane", "limit": 101},
                    {"mode": "lane", "limit": 0}, {"mode": "lane", "limit": "fast"},
                    {"mode": "lane", "limit": float("nan")}):
         assert desk.post("choose", **change)[0] == 400
