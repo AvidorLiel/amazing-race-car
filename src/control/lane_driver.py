@@ -39,10 +39,13 @@ class DriverConfig:
     min_confidence: float
     memory_s: float
     lane_width_cm: float
+    min_ink: float
 
     def __post_init__(self) -> None:
         if min(self.lookahead_cm, self.memory_s, self.lane_width_cm) <= 0:
             raise ValueError("driver look-ahead, memory and lane width must be positive")
+        if not 0 < self.min_ink < 1:
+            raise ValueError("driver min_ink must be between 0 and 1")
         if not 0 <= self.corner_speed_pct <= self.speed_pct <= 100:
             raise ValueError("driver speeds must satisfy 0 <= corner_speed_pct <= speed_pct <= 100")
 
@@ -81,7 +84,7 @@ class LaneDriver:
                  obstacles: ObstacleSettings | None = None) -> None:
         """Without obstacle settings this is the Exercise 4 driver, which ignores them."""
         self._config, self._car = config, car
-        self._detector = LaneDetector(camera, config.lane_width_cm)
+        self._detector = LaneDetector(camera, config.lane_width_cm, config.min_ink)
         self._motion = CarModel(car, Pose(0, 0, 0))
         self._path = np.empty((0, 2))
         self._seen_s = -math.inf

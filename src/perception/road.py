@@ -26,7 +26,8 @@ import numpy as np
 from src.core.config import CameraConfig
 from src.core.road import Road
 from src.perception.bev import FAR_CM, HALF_WIDTH_CM, PX_PER_CM, BirdsEyeView
-from src.perception.lane import MAX_LINE_WIDTH_CM, Dash, _chain, _split, marker_ink
+from src.perception.ink import MIN_INK, find_ink
+from src.perception.lane import Dash, _chain, _split
 
 ROW_SPACING_CM = 0.45          # farther away one camera row covers more floor than this
 BORDER_PX = 6
@@ -99,8 +100,10 @@ class _LineMap:
 
 
 class RoadSegmenter:
-    def __init__(self, camera: CameraConfig, lane_width_cm: float) -> None:
+    def __init__(self, camera: CameraConfig, lane_width_cm: float,
+                 min_ink: float = MIN_INK) -> None:
         self.camera = camera
+        self._min_ink = min_ink
         self.half_lane_cm = lane_width_cm / 2       # corrected when both borders are seen
         self._half_range = np.array(HALF_LANE_RANGE) * lane_width_cm / 2
         self._pair_seen = False
@@ -117,7 +120,7 @@ class RoadSegmenter:
             self._near_border = self._roi & hidden
         nothing = Road(np.zeros(view.visible.shape, bool))
         self.dashes = ()
-        ink = _black_ink(flat, view.visible)
+        ink = find_ink(flat, view.visible, self._min_ink)
         if ink.sum() > MAX_INK_SHARE * view.visible.sum():
             return nothing
         dashes, walls = _split(ink)
@@ -194,15 +197,6 @@ def region_of_interest(view: BirdsEyeView) -> np.ndarray:
     roi = view.visible.copy()
     roi[:round((FAR_CM - far_cm) * PX_PER_CM)] = False
     return roi
-
-
-def _black_ink(flat: np.ndarray, visible: np.ndarray) -> np.ndarray:
-    """Thin marks darker than their surroundings. lane.py also looks for light ones."""
-    gray = cv2.cvtColor(flat, cv2.COLOR_BGR2GRAY)
-    size = round(MAX_LINE_WIDTH_CM * PX_PER_CM) | 1
-    kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
-    contrast = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel)
-    return marker_ink(contrast, visible).astype(np.uint8)
 
 
 def _drop_long_dashes(walls: np.ndarray, half_cm: float) -> np.ndarray:

@@ -72,7 +72,7 @@ class RaceDriver(LaneDriver):
         self._motion = MeasuredCar(car, Pose(0, 0, 0), race)
         self._from_road = False
         self._disagreed = 0
-        self.segmenter = RoadSegmenter(camera, config.lane_width_cm)
+        self.segmenter = RoadSegmenter(camera, config.lane_width_cm, config.min_ink)
         self.road = Road(np.zeros((1, 1), bool))
         self.plan = SpeedPlan()
         self._line: np.ndarray | None = None  # where the car wants to drive, on the floor

@@ -32,11 +32,12 @@ class Simulator:
     same config, track, obstacles and commands always give the same run.
     """
 
-    def __init__(self, config: SimConfig, track: Track) -> None:
+    def __init__(self, config: SimConfig, track: Track, sheet: np.ndarray | None = None) -> None:
+        """sheet: the track from above at SHEET_PX_PER_CM, if it should not look perfect."""
         self.config = self._config = config
         self._track = track
         self._camera = GroundCamera(config.camera)
-        self._sheet = track.render(SHEET_PX_PER_CM)
+        self._sheet = track.render(SHEET_PX_PER_CM) if sheet is None else sheet
         self._obstacles: dict[str, Obstacle] = {}
         self._next_id = 1
         self._editing = threading.Lock()  # the editor may run on another thread

@@ -10,6 +10,7 @@ from src.perception.bev import BirdsEyeView
 from src.perception.road import RoadSegmenter
 from src.perception.road_overlay import draw_road
 from src.sim.camera import GroundCamera
+from src.sim.pencil import pencil_sketch
 from src.sim.simulator import Simulator
 from src.sim.track import random_variation
 
@@ -226,6 +227,33 @@ def test_badly_drawn_lines(half_camera, track, seed, borders):
     bench = Bench(half_camera, track, hand_drawn(track, seed, borders=borders))
     errors = [bench.error(i) for i in range(0, 1241, 30)]
     assert share(errors, 1.5) >= (0.85 if borders else 0.93)
+
+
+class FineBench(Bench):
+    """Every camera pixel sees the average of the floor it covers, as in a real camera, not one point.
+
+    It matters here: far away a pencil line is much thinner than a pixel.
+    """
+
+    def __init__(self, camera, track, sheet=None, times=3):
+        super().__init__(camera, track, sheet)
+        self.size = camera.width_px, camera.height_px
+        finer = {name: times * getattr(camera, name) for name in
+                 ("width_px", "height_px", "fx_px", "fy_px", "cx_px", "cy_px")}
+        self.ground = GroundCamera(replace(camera, **finer))
+
+    def frame(self, pose):
+        return cv2.resize(super().frame(pose), self.size, interpolation=cv2.INTER_AREA)
+
+
+@pytest.mark.parametrize("theme", ["pink", "white"])
+def test_pencil_sketch_under_the_marker(config, track, theme):
+    """Found on our own track: the pencil glued the dashes into a border, and the car stopped."""
+    track = replace(track, theme=theme)
+    bench = FineBench(config.camera, track, pencil_sketch(track, PX_PER_CM, seed=0))
+    errors = [bench.error(i) for i in range(5, 1241, 40)]
+    assert share(errors, 1.0) >= 0.90
+    assert share(errors, 2.5) >= 0.95
 
 
 def test_long_dash_is_not_a_border(half_camera, bare_track):

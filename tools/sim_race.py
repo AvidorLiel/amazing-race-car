@@ -4,6 +4,7 @@
     python -m tools.sim_race --reverse --speed 60
     python -m tools.sim_race --circle 26           a car that turns in a 26 cm circle
     python -m tools.sim_race --cuts 1              the video is cut every few seconds
+    python -m tools.sim_race --pencil 1            a pencil sketch is still visible on the sheet
 
 Makes runs/<time>/ with raw.mp4, overlay.mp4, commands.csv and telemetry.csv, and prints the
 laps. The driver sees only the camera. The true position is used only to count.
@@ -21,7 +22,8 @@ from src.car.session import describe
 from src.core.config import SimConfig, load_config
 from src.perception.overlay import draw_race
 from src.recorder.run_recorder import RunRecorder, new_run_folder
-from src.sim.simulator import Simulator
+from src.sim.pencil import pencil_sketch
+from src.sim.simulator import SHEET_PX_PER_CM, Simulator
 from src.sim.track import Track, load_track, random_variation
 from src.web.drivers import HeldButtons, build_driver
 
@@ -35,8 +37,9 @@ class Race:
 
 
 def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
-         folder: Path | None = None, cuts: int | None = None) -> Race:
-    sim = Simulator(config, track)
+         folder: Path | None = None, cuts: int | None = None, pencil: int | None = None) -> Race:
+    sheet = None if pencil is None else pencil_sketch(track, SHEET_PX_PER_CM, pencil)
+    sim = Simulator(config, track, sheet)
     driver = build_driver("race", config, speed_pct, HeldButtons())
     recorder = RunRecorder(folder, sim.fps(), wait=True) if folder else None
     lap_times: list[float] = []
@@ -91,6 +94,7 @@ def main() -> None:
     parser.add_argument("--variation", type=int, help="seed of a random sheet")
     parser.add_argument("--circle", type=float, help="turning circle in cm, instead of sim.yaml")
     parser.add_argument("--cuts", type=int, help="cut the video now and then: seed of the cuts")
+    parser.add_argument("--pencil", type=int, help="draw a pencil sketch: seed of the sketch")
     args = parser.parse_args()
     config, track = load_config("configs/sim.yaml"), load_track("tracks/pink_1.yaml")
     if args.circle:
@@ -102,7 +106,7 @@ def main() -> None:
     if args.reverse:
         track = track.reversed()
     folder = new_run_folder()
-    result = race(config, track, args.speed, args.seconds, folder, args.cuts)
+    result = race(config, track, args.speed, args.seconds, folder, args.cuts, args.pencil)
     print(f"laps in {args.seconds:.0f} s   {result.laps:.2f}")
     print("lap times      " + ", ".join(f"{t:.1f}" for t in result.lap_times) + " s")
     print(f"lane exits     {result.lane_exits}")

@@ -72,7 +72,7 @@ def main() -> None:
     parser.add_argument("--driver", default="configs/driver.yaml")
     args = parser.parse_args()
     driver = load_driver_config(args.driver)
-    detector = LaneDetector(load_config(args.config).camera, driver.lane_width_cm)
+    detector = LaneDetector(load_config(args.config).camera, driver.lane_width_cm, driver.min_ink)
     out = Path("runs/replay") / (Path(args.video).stem + ".mp4")
     counts = replay(args.video, out, detector, driver.min_confidence)
     total = sum(counts.values())

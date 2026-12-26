@@ -36,3 +36,8 @@ link:
 car:
   command_latency_s: 0.22    # [estimated] from the camera to the wheels, with one decoding thread.
                              # Replace it with the result of: python -m tools.car latency
+  # Not measured yet with the full range of the wheels. Two other teams got circles of 20 to 26 cm with
+  # this model. In the simulator it is better to believe too wide a circle than too narrow: with 26 here,
+  # cars of 20, 23 and 26 cm all drove farther than with 20. Angle = atan(8 / circle in cm).
+  max_steer_left_deg: 17.1   # [ASSUMED] circle of 26 cm
+  max_steer_right_deg: 17.1  # [ASSUMED] circle of 26 cm

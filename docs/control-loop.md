@@ -17,7 +17,10 @@ the same driver. It gets a picture and a time, and gives back wheel % and speed 
 **1. From above.** We know how high the camera is and where it looks, so each floor pixel has a place in cm.
 Only the part up to about 27 cm ahead is used. Farther away, thin lines are not clear.
 
-**2. The road.** Dark thin marks are "ink". Long ink is a border, short ink is a dash. From the car, a path
+**2. The road.** First, what is a line? Pencil is lighter than marker, and also thinner. So a pixel is a line for
+sure only if it is dark and there is enough ink in the 7 mm around it (`min_ink` in `configs/driver.yaml`). A
+lighter pixel counts only right next to a sure one: it is the soft edge of the same line. These two thresholds
+are called hysteresis (`src/perception/ink.py`). Then long ink is a border, short ink is a dash. From the car, a path
 walks forward along the places that are half a lane from a border. It may not cross a border. If the path has no
 dashes but there are dashes on the other side of the border, the path along the dashes wins.
 
