@@ -300,7 +300,9 @@ def test_car_off_the_sheet(bench, pose):
 def test_car_on_a_line(bench, side_cm):
     for index in range(20, 1241, 100):
         bench.road(bench.pose(index, side_cm))      # must not raise in bends either
-    assert not bench.road(bench.pose(STRAIGHT, side_cm)).found
+    pose = bench.pose(STRAIGHT, side_cm)
+    road = bench.road(pose)                         # the dashes tell on which side the road is
+    assert not road.found or gaps(road.center, bench.truth(STRAIGHT, pose)).max() < 1.5
 
 
 def test_wrong_width_lowers_the_confidence(half_camera, track):

@@ -13,8 +13,8 @@ from src.perception.bev import PX_PER_CM, BirdsEyeView
 MAX_LINE_WIDTH_CM = 1.3
 MIN_CONTRAST = 18
 DASH_LENGTH_CM = (0.9, 5.5)
-MAX_DASH_WIDTH_CM = 1.2
-MIN_ELONGATION = 1.6
+MAX_DASH_WIDTH_CM = 1.5
+MIN_ELONGATION = 1.3
 LINK_CM = (1.5, 8.0)
 MAX_BEND = math.radians(50)
 MAX_SEED_SIDE_CM = 12.0
@@ -23,6 +23,7 @@ RAY_ANGLES = np.radians(np.arange(-48, 49, 2))
 RAY_LENGTHS_CM = np.arange(3.0, 30.0, 0.1)
 MAX_WALL_GAP_CM = 5.0
 CONFIDENT_DASHES = 2
+ACROSS = 0.7                   # cosine: a dash more than about 45 degrees off straight ahead
 COVER_MARGIN_PX = 4
 
 
@@ -141,8 +142,23 @@ def _split(ink: np.ndarray) -> tuple[list[Dash], np.ndarray]:
 
 
 def _chain(dashes: list[Dash], walls: np.ndarray) -> list[Dash]:
-    """Follow dashes away from the car, never crossing a solid line."""
-    current = _pick(dashes, CAR_NOSE, np.array([1.0, 0.0]), walls, seed=True)
+    """Follow dashes away from the car, never crossing a solid line.
+
+    When the car stands across the road, the nearest dash does not tell which way the road goes
+    on in the picture. So both ways are tried, and the longer chain wins.
+    """
+    seed = _pick(dashes, CAR_NOSE, np.array([1.0, 0.0]), walls, seed=True)
+    if seed is None:
+        return []
+    chain = _follow(seed, dashes, walls)
+    if abs(seed.direction[0]) < ACROSS:
+        other = _follow(Dash(seed.center, -seed.direction, seed.length_cm), dashes, walls)
+        chain = max(chain, other, key=len)
+    return chain
+
+
+def _follow(seed: Dash, dashes: list[Dash], walls: np.ndarray) -> list[Dash]:
+    current: Dash | None = seed
     chain: list[Dash] = []
     while current is not None:
         chain.append(current)

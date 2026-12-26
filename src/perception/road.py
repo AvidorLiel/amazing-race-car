@@ -12,10 +12,13 @@ How it works, on the bird's-eye view:
    the left and the right wall, where both are seen.
 5. The road is everything within half a lane of that path, cut off at the walls. The path
    limits the region, so it cannot leak through a gap in a wall into the next lane.
+6. Between two borders there is always a dashed line. In a bend the real camera often sees only
+   one border, and both sides of it look like a road. The side with the dashes is the right one:
+   a path along the dashes wins over a path that has none.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import cv2
 import numpy as np
@@ -23,11 +26,13 @@ import numpy as np
 from src.core.config import CameraConfig
 from src.core.road import Road
 from src.perception.bev import FAR_CM, HALF_WIDTH_CM, PX_PER_CM, BirdsEyeView
-from src.perception.lane import MAX_LINE_WIDTH_CM, MIN_CONTRAST, Dash, _split
+from src.perception.lane import MAX_LINE_WIDTH_CM, MIN_CONTRAST, Dash, _chain, _split
 
 ROW_SPACING_CM = 0.45          # farther away one camera row covers more floor than this
 BORDER_PX = 6
 MAX_WALL_GAP_CM = 3.4          # center dashes are always farther than this from a wall
+IN_LINE = 0.75                  # cosine: a mark points at the wall within about 40 degrees
+TOUCHING_CM = 1.0
 INK_STRIDE = 7
 MIN_WALL_CM = 2.0
 MAX_LONG_DASH_CM = 13.0        # a longer mark is a border for sure
@@ -59,6 +64,10 @@ MAX_BLIND_STEPS = 5
 MAX_START_STEPS = 10           # the road beside the car must come into view within this
 BLIND_COST = 0.3
 MIN_PATH_POINTS = 4
+
+MIN_ROAD_DASHES = 2            # one mark can be a speck, two in a row are a center line
+MIN_BORDER_SHARE = 0.3         # of a path along dashes must have a border half a lane away
+NO_DASH_SHARE = 0.5            # trust in a road without dashes, when there are dashes elsewhere
 
 HALF_LANE_RANGE = (0.75, 1.1)  # believable half-lane, as a share of the configured one
 HALF_LANE_BLEND = 0.3
@@ -120,6 +129,21 @@ class RoadSegmenter:
         cost = _cost_map(lines, self.half_lane_cm)
         _block_hidden_walls(cost, walls, self._near_border)
         center, dash_seen = _walk(lines, cost, self.half_lane_cm)
+        roads = [self._road_along(flat, center, dash_seen, walls)]
+        chain = _chain(dashes, walls)
+        if len(chain) >= MIN_ROAD_DASHES and not dash_seen.any():
+            along = _along_dashes(chain)
+            if _bordered(along, walls, self.half_lane_cm) >= MIN_BORDER_SHARE:
+                roads.insert(0, self._road_along(flat, along, np.ones(len(along), bool), walls,
+                                                 on_dashes=True))
+            if roads[-1].found:
+                roads[-1] = replace(roads[-1], confidence=NO_DASH_SHARE * roads[-1].confidence)
+        return next((road for road in roads if road.found), nothing)
+
+    def _road_along(self, flat: np.ndarray, center: np.ndarray, dash_seen: np.ndarray,
+                    walls: np.ndarray, on_dashes: bool = False) -> Road:
+        """The road around a path, between its borders. Empty if it does not look like one."""
+        nothing = Road(np.zeros(walls.shape, bool))
         if len(center) < MIN_PATH_POINTS:
             return nothing
         reach_cm = 1.5 * self.half_lane_cm
@@ -129,10 +153,11 @@ class RoadSegmenter:
             self._pair_seen = True
         center = _between_borders(center, left_cm, right_cm, self.half_lane_cm)
         left_cm, right_cm = _edge_distances(center, walls, reach_cm)
-        confidence = _confidence(center, left_cm, right_cm, dash_seen, self.half_lane_cm)
+        confidence = _confidence(center, left_cm, right_cm, dash_seen, self.half_lane_cm,
+                                 on_dashes)
         mask = _paint(center, walls, self._roi, self.half_lane_cm)
         if confidence <= 0 or not mask.any() or \
-                not _is_on_sheet(flat, view.visible, center, left_cm, right_cm):
+                not _is_on_sheet(flat, self._view.visible, center, left_cm, right_cm):
             return nothing
         normal = _right_of(center)
         on_left, on_right = np.isfinite(left_cm), np.isfinite(right_cm)
@@ -214,7 +239,10 @@ def _drop_long_dashes(walls: np.ndarray, half_cm: float) -> np.ndarray:
 
 
 def _join_broken_walls(dashes: list[Dash], walls: np.ndarray) -> tuple[list[Dash], np.ndarray]:
-    """A short mark that nearly touches a wall is a piece of that wall, not a center dash."""
+    """A short mark in line with a wall that nearly touches it is a piece of that wall.
+
+    A center dash can be as near to a wall in a badly drawn bend, but beside it, not in line.
+    """
     joined = walls.astype(np.uint8)
     rows, columns = np.nonzero(walls)
     ink = BirdsEyeView.to_floor(np.column_stack([columns, rows])[::INK_STRIDE])
@@ -222,8 +250,7 @@ def _join_broken_walls(dashes: list[Dash], walls: np.ndarray) -> tuple[list[Dash
                for dash in dashes if dash.length_cm >= MIN_WALL_CM / 2]
     found = len(ink) > 0
     while found:                                     # a piece can be next to another piece
-        near = [np.linalg.norm(ends[:, None] - ink, axis=2).min() < MAX_WALL_GAP_CM
-                for _, ends in waiting]
+        near = [_goes_on(ends, ink) for _, ends in waiting]
         found = any(near)
         pieces = [ends for (_, ends), is_near in zip(waiting, near) if is_near]
         waiting = [mark for mark, is_near in zip(waiting, near) if not is_near]
@@ -232,6 +259,19 @@ def _join_broken_walls(dashes: list[Dash], walls: np.ndarray) -> tuple[list[Dash
             cv2.line(joined, start, end, 1, 3)
             ink = np.vstack([ink, ends])
     return [dash for dash, _ in waiting], joined > 0
+
+
+def _goes_on(ends: np.ndarray, ink: np.ndarray) -> bool:
+    """Does the mark between these two ends point at wall ink just past one of them?"""
+    away = ink - ends[:, None]
+    distance = np.linalg.norm(away, axis=2)
+    side, nearest = np.unravel_index(distance.argmin(), distance.shape)
+    gap = distance[side, nearest]
+    if gap >= MAX_WALL_GAP_CM:
+        return False
+    outward = ends[side] - ends[1 - side]
+    along = away[side, nearest] @ outward / max(np.linalg.norm(outward), 1e-6)
+    return bool(gap < TOUCHING_CM or along > IN_LINE * gap)
 
 
 def _pixels(floor: np.ndarray) -> np.ndarray:
@@ -403,6 +443,23 @@ def _walk(lines: _LineMap, cost: np.ndarray,
     return _smooth(np.array(places)[keep, winner]), np.array(dash_seen)[keep, winner]
 
 
+def _along_dashes(chain: list[Dash]) -> np.ndarray:
+    """A path with a point every cm, from the first dash of the chain to the last."""
+    ends = np.vstack([dash.center + np.outer([-0.5, 0.5], dash.direction) * dash.length_cm
+                      for dash in chain])
+    length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ends, axis=0), axis=1))])
+    places = np.arange(0, length[-1], STEP_CM)
+    return _smooth(np.column_stack([np.interp(places, length, ends[:, i]) for i in (0, 1)]))
+
+
+def _bordered(path: np.ndarray, walls: np.ndarray, half_cm: float) -> float:
+    """The share of the path that has a border half a lane away, on either side."""
+    if len(path) < MIN_PATH_POINTS:
+        return 0.0
+    gaps = np.stack(_edge_distances(path, walls, 1.5 * half_cm))
+    return float((np.abs(gaps - half_cm) < WIDTH_TOLERANCE_CM).any(0).mean())
+
+
 def _reachable(cost: np.ndarray, places: np.ndarray) -> np.ndarray:
     """Which places have no wall between them and the car."""
     share = np.linspace(0, 1, 15)[:, None, None]
@@ -446,11 +503,16 @@ def _between_borders(center: np.ndarray, left_cm: np.ndarray, right_cm: np.ndarr
 
 
 def _confidence(center: np.ndarray, left_cm: np.ndarray, right_cm: np.ndarray,
-                dash_seen: np.ndarray, half_cm: float) -> float:
-    """High for a long piece of road of the right width with both borders in view."""
+                dash_seen: np.ndarray, half_cm: float, on_dashes: bool) -> float:
+    """High for a long piece of road of the right width with both borders in view.
+
+    on_dashes: the path was found along the dashes, so one border at the right distance is
+    enough. At a square corner the outer border is much farther away.
+    """
     sides = np.stack([left_cm, right_cm])
     seen = np.isfinite(sides)
-    error = np.where(seen, np.abs(np.where(seen, sides, half_cm) - half_cm), 0).max(0)
+    error = np.abs(np.where(seen, sides, half_cm) - half_cm)
+    error = np.where(seen, error, MAX_WIDTH_ERROR_CM).min(0) if on_dashes else error.max(0)
     one_wall = np.where(dash_seen, ONE_WALL_AND_DASH_SCORE, ONE_WALL_SCORE)
     no_wall = np.where(dash_seen, DASH_SCORE, 0.0)
     proof = np.where(seen.all(0), 1.0, np.where(seen.any(0), one_wall, no_wall))
