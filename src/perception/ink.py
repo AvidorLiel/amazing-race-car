@@ -4,8 +4,8 @@ Pencil differs from marker in two ways: it is lighter, and it is thinner. So eve
 - darkness: 0 like the sheet around it, 1 black. The light in the room does not change it. On real videos
   marker is above 0.9 near the car. Pencil on our own track is up to 0.6.
 - ink: the average darkness in a square of 7 mm around it. A line far away is blurred and looks gray, but the
-  ink is all still there, only spread out: at every distance marker has 0.3 or more. Pencil has less than 0.1,
-  and up to 0.2 where strokes cross.
+  ink is all still there, only spread out: at every distance marker has about 0.3 or more. Pencil mostly has
+  less than 0.15, and up to 0.25 where strokes cross or in a dark corner.
 
 Two thresholds (hysteresis, as in the Canny edge detector). A pixel that is dark and has enough ink is a line
 for sure. A pixel that is only a little dark counts just right next to a sure one: that is the soft edge of a

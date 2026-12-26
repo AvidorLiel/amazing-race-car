@@ -55,8 +55,9 @@ set `max_reverse_pct: 0` in `configs/real.yaml`. In `commands.csv`, a negative s
 
 If the car turns too late, raise `turn_early_s` in `configs/race.yaml` by 0.05 at a time (`--race`).
 
-If the green road or the yellow line follows a pencil line, raise `min_ink` in `configs/driver.yaml` by 0.03 at
-a time. If a marker line is missed, lower it. Marker has 0.3 or more, pencil less than 0.1.
+If the green road or the yellow line follows a pencil line, raise `min_ink` in `configs/driver.yaml` by 0.02 at
+a time, up to 0.28. If a marker line is missed, lower it. Marker has about 0.3 or more, pencil mostly less than
+0.15.
 
 ## Keys
 

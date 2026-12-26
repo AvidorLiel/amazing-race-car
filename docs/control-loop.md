@@ -25,7 +25,8 @@ walks forward along the places that are half a lane from a border. It may not cr
 dashes but there are dashes on the other side of the border, the path along the dashes wins.
 
 **3. Memory.** The car remembers the road it saw a moment ago, and moves it as the car moves. A road that
-suddenly appears more than 3 cm away is the neighbor lane, and is ignored.
+suddenly appears more than 3 cm away is the neighbor lane, and is ignored. If only the start of the road is
+in a new place, that start is ignored too, unless it stays there for three pictures.
 
 **Learning the track** (`src/planning/lap_memory.py`). In the first lap the car writes down how much the road bends
 at each centimeter. When the last stretch bends like one from a full turn (360 degrees) earlier, a lap was closed. From

@@ -5,9 +5,9 @@ driver:
   min_confidence: 0.5      # 0.25 per dash in the chain, so 0.5 means two dashes
   memory_s: 0.5            # with no dashes or solid line in view, keep going this long, then stop
   lane_width_cm: 12.0      # used only when a solid line is all that is visible
-  min_ink: 0.22            # how much ink a line needs to count, 0-1. Marker has 0.3 or more, pencil less
-                           # than 0.1. Higher is less sensitive: raise it if pencil is still followed,
-                           # lower it if marker lines are missed. See src/perception/ink.py
+  min_ink: 0.22            # how much ink a line needs to count, 0-1. Marker has about 0.3 or more, pencil
+                           # mostly less than 0.15. Higher is less sensitive: raise it by 0.02 (up to 0.28) if
+                           # pencil is still followed, lower it if marker is missed. See src/perception/ink.py
 
 detection:                 # finding obstacles by color
   hues: {tree: 81, barrier: 120, ramp: 140}  # OpenCV hue, 0-179. Same colors as src/sim/obstacles.py

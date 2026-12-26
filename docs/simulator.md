@@ -16,6 +16,7 @@ If pip reports an SSL certificate error, add `--use-feature=truststore`.
 | `-m tools.drive --camera --steer 27 --scenario scenarios/s08_slalom.json` | The same, with obstacles on the road. Keys 1/2/3 add a tree/barrier/ramp ahead, X removes all |
 | `-m tools.drive --race --speed 80` | Watch the race driver, the one for the real car |
 | `-m tools.sim_race --speed 80` | One minute of racing: prints laps and lane exits, saves videos and CSV in `runs/` |
+| `-m tools.sim_race --pencil 1 --cuts 1` | The same with a pencil sketch on the sheet, and with short cuts in the video |
 | `-m tools.race_benchmark` | Laps and lane exits of the drivers on several sheets |
 | `-m tools.overlay video.mp4` | Draw the road, yellow middle, wheel % and speed % on a real video, with CSV |
 | `-m tools.benchmark` | Laps, collisions and lane exits on the 10 scenarios (several minutes) |

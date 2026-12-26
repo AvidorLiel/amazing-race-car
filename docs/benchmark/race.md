@@ -51,12 +51,13 @@ more than on our track. 25 s from standing still, sheets 1, 2 and 3, on 27 Decem
 
 | Speed limit | Before: laps | Lane exits | Backed up | Now: laps | Lane exits | Backed up |
 | --- | --- | --- | --- | --- | --- | --- |
-| 40% | 1.15, 1.05, 0.48 | 2, 2, 4 | 1, 2, 5 | 1.51, 1.15, 1.51 | 0, 1, 0 | 0, 2, 0 |
-| 60% | 0.78, 0.72, 0.23 | 5, 4, 8 | 4, 4, 4 | 2.19, 2.19, 2.19 | 0, 0, 0 | 0, 0, 0 |
-| 80% (sheets 1 and 2) | 0.18, 0.95 | 3, 3 | 3, 4 | 2.54, 2.53 | 0, 0 | 0, 0 |
+| 40% | 1.15, 1.05, 0.48 | 2, 2, 4 | 1, 2, 5 | 1.51, 1.51, 1.51 | 0, 0, 0 | 0, 0, 0 |
+| 60% | 0.78, 0.72, 0.23 | 5, 4, 8 | 4, 4, 4 | 2.19, 2.20, 2.19 | 0, 0, 0 | 0, 0, 0 |
+| 80% | 0.18, 0.95, 0.69 | 3, 3, 3 | 3, 4, 5 | 2.54, 2.55, 2.55 | 0, 0, 0 | 0, 0, 0 |
 
-What changed is in `src/perception/ink.py`: a line must be dark and thick enough. On the five course videos the
-road is found in 96.6% of 270 pictures, about as often as before (95 to 96%).
+Two things changed. A line must be dark and thick enough (`src/perception/ink.py`). And one bad picture does not
+make the car forget the road beside it any more (`_believable` in `src/control/race_driver.py`). On the five
+course videos the road is found in 96.6% of 270 pictures, about as often as before (95 to 96%).
 
 **The turning circle.** This is the biggest risk. The middle line of the `pink_1` U-turns is a half
 circle about 18 to 20 cm wide.
