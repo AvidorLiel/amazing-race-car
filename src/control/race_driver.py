@@ -136,11 +136,13 @@ class RaceDriver(LaneDriver):
             self._motion.use(self._car)
 
     def _believable(self, center: np.ndarray, confidence: float) -> np.ndarray:
-        """The part of the seen road to believe, from its near end.
+        """The part of the seen road to believe.
 
         Sometimes the lane next to ours is found, or the path crosses into it, with a fair
-        confidence too. So the road is cut where it leaves the one seen a moment ago. If the
-        two disagree for several pictures in a row, the old one was the mistake.
+        confidence too. So the road is cut where it leaves the one seen a moment ago. It can also
+        start beside our road and only then join it: that start is cut off, or we would forget the
+        road beside the car. If the two disagree for several pictures in a row, the old one was the
+        mistake.
         """
         confident = confidence >= self._race.min_road_confidence
         if len(center) < 2 or not self._remembers():
@@ -148,11 +150,13 @@ class RaceDriver(LaneDriver):
         gaps, past_end = self._gaps_to_memory(center)
         other_lane = (gaps > OTHER_LANE_CM) & ~past_end
         other_lane[0] = gaps[0] > OTHER_LANE_CM
-        self._disagreed = self._disagreed + 1 if other_lane.any() else 0
+        joins = int((gaps < AGREE_CM).argmax())       # 0 also if it never joins
+        self._disagreed = self._disagreed + 1 if joins or other_lane.any() else 0
         if self._disagreed >= MAX_DISAGREED and confident:
             self._disagreed = 0
             self._path = self._path[:0]
             return center
+        center, gaps, other_lane = center[joins:], gaps[joins:], other_lane[joins:]
         if not confident and gaps[:3].max() > AGREE_CM:
             return center[:0]
         return center[:int(other_lane.argmax())] if other_lane.any() else center

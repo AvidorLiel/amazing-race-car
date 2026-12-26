@@ -176,6 +176,30 @@ def test_a_road_that_crosses_into_the_next_lane_is_cut_there(world, race, track)
     assert np.abs(driver.estimate.path[:, 1]).max() <= 4
 
 
+def test_one_bad_start_does_not_wipe_out_the_road_beside_the_car(world, race, track):
+    driver = racer(world, race, FakeSegmenter(straight(30)))
+    frame = picture(world, track)
+    driver.decide(0.04, frame)
+    bent = straight(30)[9:]
+    bent[:2, 1] = 2.5, 1.0                                  # it starts in the wrong place
+    driver.segmenter = FakeSegmenter(bent)
+    driver.decide(0.08, frame)
+    assert np.linalg.norm(driver._path, axis=1).min() < 1   # still knows the road beside it
+    assert np.abs(driver._path[:, 1]).max() < 1.5
+
+
+def test_a_start_that_stays_different_is_believed(world, race, track):
+    driver = racer(world, race, FakeSegmenter(straight(30)))
+    frame = picture(world, track)
+    driver.decide(0.04, frame)
+    bent = straight(30)[9:]
+    bent[:2, 1] = 2.5, 1.0
+    driver.segmenter = FakeSegmenter(bent)
+    for k in range(2, 6):
+        driver.decide(k / FPS, frame)
+    assert np.abs(driver._path[:, 1]).max() > 2
+
+
 def test_a_wrong_memory_is_given_up_after_a_few_pictures(world, race, track):
     driver = racer(world, race, FakeSegmenter(straight(30) + [0, 8]))
     frame = picture(world, track)
