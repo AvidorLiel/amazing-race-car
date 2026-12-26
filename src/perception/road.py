@@ -104,6 +104,7 @@ class RoadSegmenter:
         self.half_lane_cm = lane_width_cm / 2       # corrected when both borders are seen
         self._half_range = np.array(HALF_LANE_RANGE) * lane_width_cm / 2
         self._pair_seen = False
+        self.dashes: tuple[Dash, ...] = ()          # all that were seen in the last picture
         self._view: BirdsEyeView | None = None
         self._roi = self._near_border = np.empty((0, 0), bool)
 
@@ -115,6 +116,7 @@ class RoadSegmenter:
             hidden = cv2.dilate((~view.visible).astype(np.uint8), border) > 0
             self._near_border = self._roi & hidden
         nothing = Road(np.zeros(view.visible.shape, bool))
+        self.dashes = ()
         ink = _black_ink(flat, view.visible)
         if ink.sum() > MAX_INK_SHARE * view.visible.sum():
             return nothing
@@ -123,6 +125,7 @@ class RoadSegmenter:
         dashes, walls = _join_broken_walls(dashes, walls)
         walls &= self._roi
         dashes = [dash for dash in dashes if _inside(self._roi, dash.center[None])[0]]
+        self.dashes = tuple(dashes)
         lines = _measure_lines(walls, dashes)
         if not self._pair_seen:
             self._guess_half_lane(lines, dashes)

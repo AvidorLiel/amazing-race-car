@@ -425,7 +425,7 @@ def test_go_is_needed_after_the_video_was_lost(desk):
         desk.post("go")
         wait_until(lambda: desk.speed() > 0)
         desk.broken.set()
-        wait_until(lambda: desk.speed() == 0, 1.0)
+        wait_until(lambda: desk.speed() == 0, 1.5)  # video_timeout_s is 1.0
         wait_until(lambda: not desk.state()["video"], 1.0)
         assert desk.post("go")[1]["error"] == "no_video"
         desk.broken.clear()

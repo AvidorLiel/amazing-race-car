@@ -98,8 +98,7 @@ class LaneDriver:
 
     def decide(self, time_s: float, frame: np.ndarray) -> tuple[float, float]:
         """Return (wheel %, speed %) for a frame taken at time_s."""
-        if time_s > self._motion.time_s:
-            self._motion.step(time_s - self._motion.time_s)
+        self._move_to(time_s)
         self.estimate = self._look(frame)
         if self._is_trusted(self.estimate):
             self._remember(self.estimate)
@@ -107,6 +106,30 @@ class LaneDriver:
         wheel, speed = self._steer(time_s)
         self._motion.command(wheel, speed)
         return wheel, speed
+
+    def coast(self, time_s: float) -> tuple[float, float]:
+        """Return (wheel %, speed %) for a moment without a new picture: drive on by memory.
+
+        memory_s counts only pictures that show no road. How long to go on without pictures is
+        for the caller to decide.
+        """
+        before_s = self._motion.time_s
+        self._move_to(time_s)
+        self._seen_s += self._motion.time_s - before_s
+        self.estimate = LaneEstimate(np.empty((0, 2)))
+        wheel, speed = self._steer(time_s)
+        self._motion.command(wheel, speed)
+        return wheel, speed
+
+    def stand_still(self, time_s: float) -> None:
+        """The car was stopped from outside. Look at the road afresh when pictures come back."""
+        self._move_to(time_s)
+        self._motion.command(WHEEL_STRAIGHT, 0.0)
+        self._path, self._seen_s = np.empty((0, 2)), -math.inf
+
+    def _move_to(self, time_s: float) -> None:
+        if time_s > self._motion.time_s:
+            self._motion.step(time_s - self._motion.time_s)
 
     def view(self, frame: np.ndarray) -> BirdsEyeView:
         return self._detector.view(frame)

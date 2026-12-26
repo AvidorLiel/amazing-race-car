@@ -79,6 +79,10 @@ class WebWindow:
             self._laps.update(self._progress_cm())
         return self._next_key()
 
+    def key(self) -> int:
+        """While a picture is late. STOP itself does not wait for this: SafeLink sends it."""
+        return self._next_key()
+
     def finish(self) -> None:
         """Close the open recording, and wait until everything is on the disk."""
         self._end_drive()

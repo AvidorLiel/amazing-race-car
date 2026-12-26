@@ -17,7 +17,7 @@ from src.car.link import CarLink, load_link_config
 from src.core.types import WHEEL_STRAIGHT
 from tools.car import FIRST_FRAME_S, LINK_CONFIG, make_fake
 
-CUT_S = 0.3  # the driving program stops the car after this long without a picture
+CUT_S = 0.3  # until this long the driving program goes on at full speed without a picture
 POLL_S = 0.05
 MOTOR_PCT = 30.0
 

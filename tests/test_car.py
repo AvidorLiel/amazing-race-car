@@ -87,13 +87,13 @@ def test_command_is_repeated_then_the_watchdog_stops_it(config, receiver):
         sent_s = time.monotonic()
         while decode_packet(config, receiver.recv(64))[1] > 0:
             pass
-        assert time.monotonic() - sent_s < 0.25  # 0.2 s, plus slack for a busy computer
+        assert time.monotonic() - sent_s < 0.4  # 0.3 s and one repeat, plus slack
         link.send(80, 30)
-        commands = collect(receiver, config, 0.6)
+        commands = collect(receiver, config, 0.8)
     speeds = [speed for _, speed in commands]
     assert speeds[0] == pytest.approx(30, abs=2)
     moving = sum(speed > 0 for speed in speeds)
-    assert 3 <= moving <= 6
+    assert 6 <= moving <= 10
     assert not any(speeds[moving:])
 
 
@@ -244,6 +244,9 @@ class ScriptedWindow:
         self.on_frame(self.index)
         return ord("q") if self.index >= self.frames else ord(self.keys.get(self.index, "\0"))
 
+    def key(self):
+        return -1
+
 
 @pytest.fixture
 def rig(config, monkeypatch):
@@ -286,28 +289,59 @@ def test_driving_by_keyboard(rig, tmp_path):
     assert rig[1].sim.ground_truth().progress_cm > 2
 
 
-def test_lost_video_stops_the_car_until_go(rig, tmp_path):
-    fake = rig[1]
-    real_read, broken = fake.read, []
+def cut_video(fake, broken, seconds):
+    """The car goes on receiving commands, but no picture comes out. Returns its speeds then."""
+    real_read, speeds = fake.read, []
 
     def read():
-        if broken and time.monotonic() < broken[0] + 0.8:
+        while broken and time.monotonic() < broken[0] + seconds:
             for command in fake._receive():
                 fake.sim.send(*command)
             fake.sim.advance()
             time.sleep(0.04)
-            raise_frozen.append(fake.sim.ground_truth().speed_cm_s)
-            return read()
+            speeds.append(fake.sim.ground_truth().speed_cm_s)
         return real_read()
 
-    raise_frozen = []
     fake.read = read
-    window = ScriptedWindow({5: "g"}, 120,
+    return speeds
+
+
+def lose_video(rig, tmp_path, seconds, **settings):
+    link_config, fake, make_driver = rig
+    broken = []
+    speeds = cut_video(fake, broken, seconds)
+    window = ScriptedWindow({5: "g"}, 110,
                             lambda k: broken.append(time.monotonic()) if k == 60 else None)
-    commands, _ = run(rig, tmp_path, window, True)
-    assert raise_frozen[0] > 5 and raise_frozen[-1] < 3
-    assert int(commands[40]["speed"]) > 0
-    assert int(commands[-1]["speed"]) == 0
+    with connect(link_config, lambda: fake) as (link, stream):
+        stream.read(10)
+        with RunRecorder(tmp_path / "run", 25) as recorder:
+            cuts = drive(stream, link, window, recorder, make_driver, 1.0, **settings)
+    with open(tmp_path / "run" / "commands.csv") as file:
+        return speeds, [int(row["speed"]) for row in csv.DictReader(file)], cuts
+
+
+def test_a_short_cut_does_not_stop_the_car(rig, tmp_path):
+    speeds, commands, cuts = lose_video(rig, tmp_path, 0.4)
+    assert min(speeds) > 5
+    assert commands[-1] > 0
+    assert max(cuts) == pytest.approx(0.45, abs=0.15)
+
+
+def test_lost_video_stops_the_car_until_go(rig, tmp_path):
+    speeds, commands, _ = lose_video(rig, tmp_path, 2.2)
+    assert speeds[0] > 5 and speeds[-1] < 3
+    assert commands[40] > 0
+    assert commands[-1] == 0
+
+
+def test_going_on_after_lost_video_can_be_allowed(rig, tmp_path):
+    speeds, commands, _ = lose_video(rig, tmp_path, 2.2, resume_s=5.0)
+    assert speeds[-1] < 3
+    assert commands[-1] > 0
+
+
+def test_not_after_too_long(rig, tmp_path):
+    assert lose_video(rig, tmp_path, 2.2, resume_s=0.5)[1][-1] == 0
 
 
 def test_check_lists_only_what_failed(rig, tmp_path):

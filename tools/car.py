@@ -281,9 +281,12 @@ def main() -> None:
             return
         configs = (SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG, RECOVERY_CONFIG)
         with RunRecorder(new_run_folder(), config.fps, configs) as recorder:
-            drive(stream, link, LiveWindow("Car"), recorder, make_driver if by_camera else None)
+            cuts = drive(stream, link, LiveWindow("Car"), recorder,
+                         make_driver if by_camera else None, config.video_timeout_s, config.resume_s)
             link.stop()
         print(f"saved {recorder.folder}")
+        print(f"video: {len(cuts)} cuts while driving, longest {max(cuts, default=0):.1f} s, "
+              f"{sum(cut >= config.video_timeout_s for cut in cuts)} of them stopped the car")
         if recorder.dropped:
             print(f"{recorder.dropped} frames were not saved: the disk was too slow")
         if recorder.error:

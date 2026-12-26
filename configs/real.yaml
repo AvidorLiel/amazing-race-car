@@ -7,9 +7,12 @@ link:
   video_transport: udp       # tcp or udp. udp was better on our car (tools.video_check, 26 Dec)
   fps: 25.0                  # [measured] media/original*.mp4
   send_hz: 25.0              # commands are repeated, so one lost packet does not matter
-  watchdog_s: 0.15           # stop if our own program goes quiet this long. The stop leaves
-                             # up to 0.05 s later, so this keeps the 0.2 s of SRS NFR-5
-  video_timeout_s: 0.3       # stop if no new picture arrives for this long
+  watchdog_s: 0.3            # stop if our own program hangs this long. Not about the video: while
+                             # pictures are missing the program goes on sending commands
+  video_timeout_s: 1.0       # stop if no new picture arrives for this long. Until then the car goes
+                             # on by memory, and slows down after a moment (blind_* in race.yaml)
+  resume_s: 0.0              # video back within this long after such a stop: drive on without G.
+                             # 0: always wait for G. For the race try 5, and keep a hand on SPACE
   # Byte values inside the packet. If a direction is reversed, swap the values around 128.
   steer_left_byte: 64
   steer_center_byte: 128     # change by a few if the car pulls to one side

@@ -30,6 +30,7 @@ class LinkConfig:
     send_hz: float
     watchdog_s: float
     video_timeout_s: float
+    resume_s: float
     steer_left_byte: int
     steer_center_byte: int
     steer_right_byte: int
@@ -40,6 +41,8 @@ class LinkConfig:
     def __post_init__(self) -> None:
         if min(self.fps, self.send_hz, self.watchdog_s, self.video_timeout_s) <= 0:
             raise ValueError("link rates and timeouts must be positive")
+        if self.resume_s < 0:
+            raise ValueError("link.resume_s cannot be negative")
         if self.video_transport not in ("tcp", "udp"):
             raise ValueError("link.video_transport must be tcp or udp")
         for name in ("steer_left_byte", "steer_center_byte", "steer_right_byte",

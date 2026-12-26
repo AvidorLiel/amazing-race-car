@@ -17,6 +17,9 @@ from src.perception.overlay import draw_lane, draw_obstacles
 from src.perception.road_overlay import draw_road
 from src.recorder.run_recorder import RunRecorder, Telemetry
 
+LATE_S = 0.08     # a picture comes every 0.04 s. After this, do not wait for it to send a command
+CUT_S = 0.15      # a longer gap between pictures counts as a cut, in the summary
+NO_KEY = -1
 QUIT_KEYS = (ord("q"), 27)
 STOP_KEY, GO_KEY = ord(" "), ord("g")
 WHITE, RED = (255, 255, 255), (0, 0, 230)
@@ -27,6 +30,10 @@ class Window(Protocol):
         """Display the image and return the pressed key, or -1. Closing it counts as Q."""
         ...
 
+    def key(self) -> int:
+        """The same without a new image, while a picture is late."""
+        ...
+
 
 class LiveWindow:
     def __init__(self, title: str) -> None:
@@ -35,62 +42,90 @@ class LiveWindow:
 
     def show(self, image: np.ndarray) -> int:
         cv2.imshow(self._title, cv2.resize(image, (960, 540)))
+        return self.key()
+
+    def key(self) -> int:
         key = cv2.waitKey(1)
         closed = cv2.getWindowProperty(self._title, cv2.WND_PROP_VISIBLE) < 1
         return ord("q") if closed else key
 
 
 def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunRecorder,
-          make_driver: Callable[[], LaneDriver] | None) -> None:
+          make_driver: Callable[[], LaneDriver] | None, video_timeout_s: float = 1.0,
+          resume_s: float = 0.0) -> list[float]:
     """Drive until Q. With make_driver the camera drives after G, otherwise the keyboard does.
 
-    SPACE always stops. Lost video also stops, and G is needed again to continue.
+    SPACE always stops. When a picture is late the driver goes on by memory. After video_timeout_s
+    without pictures the car stops. Then G is needed, unless they are back within resume_s.
+    Returns the length in seconds of each cut in the video while driving.
     """
     driver = make_driver() if make_driver else None
-    armed = False
+    armed = lost = resume = False
+    cuts: list[float] = []
+    seen_s = time.monotonic()
     wheel, speed = WHEEL_STRAIGHT, 0.0
     picture = np.zeros((720, 1280, 3), np.uint8)
     while True:
+        key = NO_KEY
         try:
-            time_s, frame = stream.read()
+            time_s, frame = stream.read(LATE_S)
         except VideoLostError:
-            link.stop()
-            armed, wheel, speed = False, WHEEL_STRAIGHT, 0.0
-            picture = picture // 2
-            _write(picture, "NO VIDEO - stopped", RED)
-            if lower(window.show(picture)) in QUIT_KEYS:
-                return
-            continue
+            frame, now_s = None, time.monotonic()
+            if now_s - seen_s < video_timeout_s:
+                if driver is not None and armed:
+                    wheel, speed = driver.coast(now_s)
+                link.send(wheel, link.limit_speed(speed))
+                key = lower(window.key())
+            else:
+                link.stop()
+                if not lost:
+                    lost, resume = True, armed and resume_s > 0
+                    armed, wheel, speed = False, WHEEL_STRAIGHT, 0.0
+                    if driver is not None:
+                        driver.stand_still(now_s)
+                    picture = picture // 2
+                    _write(picture, "NO VIDEO - stopped", RED)
+                key = lower(window.show(picture))
+                if key not in (*QUIT_KEYS, STOP_KEY):
+                    continue  # nothing else works without video
 
-        telemetry = Telemetry(mode="manual")
-        shown = frame
-        if driver is not None:
-            wheel, speed = driver.decide(time_s, frame)
-            if not armed:
-                wheel, speed = WHEEL_STRAIGHT, 0.0
-            telemetry = describe(driver, frame, armed)
-            road = getattr(driver, "road", None)
-            shown = draw_road(frame, road, driver.view(frame)) if road is not None else frame
-            shown = draw_lane(shown, driver.estimate, driver.view(frame))
-            if driver.obstacles:
-                draw_obstacles(shown, driver.obstacles, telemetry.behavior)
-        speed = link.limit_speed(speed)
-        link.send(wheel, speed)
-        latency_ms = (time.monotonic() - time_s) * 1000
-        picture = shown.copy()
-        hint = "" if armed or driver is None else "  |  G to go"
-        _write(picture, f"{telemetry.mode}  wheel {wheel:.0f}  speed {speed:.0f}  "
-                        f"{latency_ms:.0f} ms{hint}", WHITE)
-        if link.error:
-            _write(picture, f"CANNOT REACH THE CAR: {link.error}", RED, line=2)
-        recorder.add(time_s, frame, picture, wheel, speed,
-                     Telemetry(**{**vars(telemetry), "latency_ms": latency_ms}))
+        if frame is not None:
+            gap_s, seen_s = time_s - seen_s, time_s
+            if (armed or resume) and gap_s > CUT_S:
+                cuts.append(gap_s)
+            armed = armed or (resume and gap_s < video_timeout_s + resume_s)
+            lost = resume = False
+            telemetry = Telemetry(mode="manual")
+            shown = frame
+            if driver is not None:
+                wheel, speed = driver.decide(time_s, frame)
+                if not armed:
+                    wheel, speed = WHEEL_STRAIGHT, 0.0
+                telemetry = describe(driver, frame, armed)
+                road = getattr(driver, "road", None)
+                shown = draw_road(frame, road, driver.view(frame)) if road is not None else frame
+                shown = draw_lane(shown, driver.estimate, driver.view(frame))
+                if driver.obstacles:
+                    draw_obstacles(shown, driver.obstacles, telemetry.behavior)
+            speed = link.limit_speed(speed)
+            link.send(wheel, speed)
+            latency_ms = (time.monotonic() - time_s) * 1000
+            picture = shown.copy()
+            hint = "" if armed or driver is None else "  |  G to go"
+            if armed and hasattr(driver, "lap"):
+                hint = "  |  track learned" if driver.lap.learned else "  |  learning the track"
+            _write(picture, f"{telemetry.mode}  wheel {wheel:.0f}  speed {speed:.0f}  "
+                            f"{latency_ms:.0f} ms{hint}", WHITE)
+            if link.error:
+                _write(picture, f"CANNOT REACH THE CAR: {link.error}", RED, line=2)
+            recorder.add(time_s, frame, picture, wheel, speed,
+                         Telemetry(**{**vars(telemetry), "latency_ms": latency_ms}))
+            key = lower(window.show(picture))
 
-        key = lower(window.show(picture))
         if key in QUIT_KEYS:
-            return
+            return cuts
         if key == STOP_KEY:
-            armed, wheel, speed = False, WHEEL_STRAIGHT, 0.0
+            armed, resume, wheel, speed = False, False, WHEEL_STRAIGHT, 0.0
             link.stop()
         elif driver is None:
             wheel, speed = apply_key(key, wheel, speed)

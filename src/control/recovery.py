@@ -123,6 +123,22 @@ class Recovery:
 
     # Driving
 
+    def coast(self, time_s: float) -> tuple[float, float]:
+        """Without pictures: never back up, and not seeing the road is not a mistake."""
+        self._fine_s = max(self._fine_s, time_s)
+        if self._phase == "drive":
+            return super().coast(time_s)
+        self._move_to(time_s)
+        self._since_s = max(self._since_s, time_s - self._rules.pause_s / 2)
+        self._motion.command(WHEEL_STRAIGHT, 0.0)
+        return WHEEL_STRAIGHT, 0.0
+
+    def stand_still(self, time_s: float) -> None:
+        super().stand_still(time_s)
+        self._moved = False        # not seeing the road yet is not a mistake
+        if self._phase != "gave up":
+            self._phase = "drive"
+
     def _steer(self, time_s: float) -> tuple[float, float]:
         wheel, speed = super()._steer(time_s)
         moved_cm = self._motion.speed_cm_s * max(0.0, time_s - self._last_s)

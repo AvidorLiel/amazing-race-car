@@ -27,3 +27,7 @@ race:
   min_road_confidence: 0.4   # [estimated] below this the segmented road is not followed
   trusted_ahead_cm: 25.0     # [estimated] speed is planned only on road nearer than this. In
                              # the simulator the middle is within 1 cm there in 4 of 5 pictures
+  learned_ahead_cm: 45.0     # [estimated] the same, once the first lap was learned
+  # When the video is cut (how long until the car stops is video_timeout_s in real.yaml)
+  blind_full_speed_s: 0.3    # [estimated] go on as planned this long, then slow down
+  blind_pct: 30.0            # [estimated] speed % after that, just enough to keep moving

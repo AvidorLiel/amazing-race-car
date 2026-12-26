@@ -276,7 +276,8 @@ class CarSession:
                     elif self._phase != "ready":
                         window.leave.set()
                 try:
-                    drive(stream, link, window, window, window.make_driver)
+                    drive(stream, link, window, window, window.make_driver,
+                          rig.config.video_timeout_s)
                 finally:
                     link.stop()
                     window.finish()

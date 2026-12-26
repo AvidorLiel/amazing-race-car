@@ -3,6 +3,7 @@
     python -m tools.sim_race                       60 s on pink_1
     python -m tools.sim_race --reverse --speed 60
     python -m tools.sim_race --circle 26           a car that turns in a 26 cm circle
+    python -m tools.sim_race --cuts 1              the video is cut every few seconds
 
 Makes runs/<time>/ with raw.mp4, overlay.mp4, commands.csv and telemetry.csv, and prints the
 laps. The driver sees only the camera. The true position is used only to count.
@@ -13,6 +14,8 @@ import argparse
 import math
 from dataclasses import dataclass, replace
 from pathlib import Path
+
+import numpy as np
 
 from src.car.session import describe
 from src.core.config import SimConfig, load_config
@@ -32,18 +35,24 @@ class Race:
 
 
 def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
-         folder: Path | None = None) -> Race:
+         folder: Path | None = None, cuts: int | None = None) -> Race:
     sim = Simulator(config, track)
     driver = build_driver("race", config, speed_pct, HeldButtons())
     recorder = RunRecorder(folder, sim.fps(), wait=True) if folder else None
     lap_times: list[float] = []
     lap_start, exits, backed_up, was_out, was_back = 0.0, 0, 0, False, False
     try:
-        for _ in range(round(seconds * sim.fps())):
-            time_s, frame = sim.read()
-            wheel, speed = driver.decide(time_s, frame)
+        gaps = missing_pictures(round(seconds * sim.fps()), sim.fps(), cuts)
+        for step, missing in enumerate(gaps):
+            if missing:
+                sim.advance()
+                time_s, frame = (step + 1) / sim.fps(), None
+                wheel, speed = driver.coast(time_s)
+            else:
+                time_s, frame = sim.read()
+                wheel, speed = driver.decide(time_s, frame)
             sim.send(wheel, speed)
-            if recorder:
+            if recorder and frame is not None:
                 recorder.add(time_s, frame, draw_race(frame, driver, wheel, speed), wheel, speed,
                              describe(driver, frame, armed=True))
             state = sim.ground_truth()
@@ -61,6 +70,18 @@ def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
     return Race(state.progress_cm / track.length_cm, tuple(lap_times), exits, backed_up)
 
 
+def missing_pictures(count: int, fps: float, cuts: int | None) -> np.ndarray:
+    """Which pictures never arrive. cuts: seed of random cuts of 0.2 to 0.9 s, or None."""
+    missing = np.zeros(count, bool)
+    if cuts is not None:
+        rng, start_s = np.random.default_rng(cuts), 2.0
+        while start_s * fps < count:
+            length_s = rng.uniform(0.2, 0.9)
+            missing[int(start_s * fps):int((start_s + length_s) * fps)] = True
+            start_s += length_s + 0.3 + rng.exponential(2.5)
+    return missing
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -69,6 +90,7 @@ def main() -> None:
     parser.add_argument("--reverse", action="store_true", help="drive the lap the other way")
     parser.add_argument("--variation", type=int, help="seed of a random sheet")
     parser.add_argument("--circle", type=float, help="turning circle in cm, instead of sim.yaml")
+    parser.add_argument("--cuts", type=int, help="cut the video now and then: seed of the cuts")
     args = parser.parse_args()
     config, track = load_config("configs/sim.yaml"), load_track("tracks/pink_1.yaml")
     if args.circle:
@@ -80,7 +102,7 @@ def main() -> None:
     if args.reverse:
         track = track.reversed()
     folder = new_run_folder()
-    result = race(config, track, args.speed, args.seconds, folder)
+    result = race(config, track, args.speed, args.seconds, folder, args.cuts)
     print(f"laps in {args.seconds:.0f} s   {result.laps:.2f}")
     print("lap times      " + ", ".join(f"{t:.1f}" for t in result.lap_times) + " s")
     print(f"lane exits     {result.lane_exits}")
