@@ -1,0 +1,29 @@
+# Settings of the race driver (src/control/race_driver.py). Every value is marked:
+#   [measured]  measured on a car or in the recordings
+#   [estimated] derived from measurements, or tuned in the simulator (tools.race_benchmark)
+#   [GUESS]     placeholder, replace once the real car is measured
+race:
+  # Speed along the road ahead (src/planning/speed_profile.py)
+  max_accel_cm_s2: 100.0     # [GUESS] how hard the plan speeds up
+  max_brake_cm_s2: 80.0      # [GUESS] how hard the plan slows down
+  max_lateral_cm_s2: 250.0   # [GUESS] sideways grip in a bend, about a quarter of gravity
+  max_drift_cm: 1.5          # [estimated] sideways error allowed before the steering can react
+  min_drive_pct: 25.0        # [measured] the real motor starts at about byte 136 of 128..160,
+                             # which is 25%. Slower commands do not move the car
+  # Which command % gives which speed. Measure two on the real car (time it over 1 m), slower
+  # first, for example [[35, 20], [80, 60]]. Empty: 100% is car.max_speed_cm_s of sim.yaml and
+  # the rest is in proportion, as in the simulator. That is a [GUESS] for the real car.
+  measured_speeds: []
+  horizon_s: 3.0             # [estimated] how far ahead in time the plan goes
+  smooth_cm: 4.0             # [estimated] the path is averaged over this length, so uneven
+                             # dashes do not look like bends
+  # Choosing the line inside the lane (src/control/race_driver.py)
+  lookahead_cm: 8.0          # [estimated] the car steers toward the point of its line this far away
+  turn_early_s: 0.0          # [estimated] extra time to aim ahead, on top of command_latency_s.
+                             # If the real car turns into bends too late, raise it by 0.03 at a
+                             # time. If it cuts the inside of bends, lower it
+  side_margin_cm: 1.2        # [estimated] free space to keep between the car body and a black line
+  center_pull: 0.02          # [estimated] how much the car prefers the middle of the road
+  min_road_confidence: 0.4   # [estimated] below this the segmented road is not followed
+  trusted_ahead_cm: 25.0     # [estimated] speed is planned only on road nearer than this. In
+                             # the simulator the middle is within 1 cm there in 4 of 5 pictures
