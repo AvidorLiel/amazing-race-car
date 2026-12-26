@@ -1,0 +1,179 @@
+"""Small web server for the dashboard page. Standard library only: the car's Wi-Fi has no
+internet, so nothing can be downloaded when it runs."""
+from __future__ import annotations
+
+import hmac
+import json
+import os
+import shutil
+import socket
+import socketserver
+from collections.abc import Callable
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, unquote, urlsplit
+
+from src.web.runs import find_run_file
+from src.web.session import CarSession, Refused
+from src.web.video import VIEWS
+
+PAGE = Path(__file__).parent / "static" / "page.html"
+MAX_BODY_BYTES = 10_000
+CLIENT_TIMEOUT_S = 10.0
+VIDEO_BUFFER_BYTES = 64 * 1024  # small, so a slow phone sees few old pictures
+
+
+class DashboardServer(ThreadingHTTPServer):
+    daemon_threads = True
+    # On Windows "reuse" would let two dashboards share one port and drive the same car.
+    allow_reuse_address = os.name != "nt"
+
+    def __init__(self, session: CarSession, host: str, port: int, token: str) -> None:
+        self.session, self.token = session, token
+        super().__init__((host, port), Handler)
+
+    def server_bind(self) -> None:
+        # HTTPServer looks up the computer's name here, which is slow without internet.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+    def handle_error(self, request: object, client_address: object) -> None:
+        """A page that was closed in the middle of an answer is not worth a message."""
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    timeout = CLIENT_TIMEOUT_S
+    disable_nagle_algorithm = True
+    server: DashboardServer
+
+    def do_GET(self) -> None:  # noqa: N802 (standard library naming)
+        url = urlsplit(self.path)
+        query = parse_qs(url.query)
+        if not self._is_allowed(query):
+            return self._send_json(403, {"error": "forbidden"})
+        parts = url.path.split("/")
+        if url.path == "/":
+            return self._send(200, "text/html; charset=utf-8", PAGE.read_bytes())
+        if url.path == "/video":
+            return self._send_video(query.get("view", ["overlay"])[0])
+        if url.path == "/runs":
+            return self._send_json(200, self.server.session.runs())
+        if len(parts) == 4 and parts[1] == "runs":
+            return self._send_file(find_run_file(self.server.session.runs_root,
+                                                 unquote(parts[2]), unquote(parts[3])))
+        self._send_json(404, {"error": "not_found"})
+
+    def do_POST(self) -> None:  # noqa: N802
+        url = urlsplit(self.path)
+        # Another web site open in the same browser could post here, but not with our Origin.
+        same_site = self.headers.get("Origin") == f"http://{self.headers.get('Host')}"
+        length = self.headers.get("Content-Length", "")
+        if not length.isdigit() or int(length) > MAX_BODY_BYTES:
+            self.close_connection = True
+            return self._send_json(413, {"error": "too_big"})
+        body = self.rfile.read(int(length))
+        if not self._is_allowed(parse_qs(url.query)) or not same_site:
+            return self._send_json(403, {"error": "forbidden"})
+        if self.headers.get_content_type() != "application/json":
+            return self._send_json(415, {"error": "not_json"})
+        name = url.path.removeprefix("/api/")
+        if url.path != f"/api/{name}" or name not in ACTIONS:
+            return self._send_json(404, {"error": "not_found"})
+        try:
+            data = json.loads(body)
+            page = data["page"]
+            if not isinstance(page, str) or not 0 < len(page) <= 40:
+                raise ValueError("page")
+            ACTIONS[name](self.server.session, page, data)
+        except Refused as problem:
+            return self._send_json(409, {"error": str(problem)})
+        except (ValueError, KeyError, TypeError, OverflowError):
+            return self._send_json(400, {"error": "bad_request"})
+        self._send_json(200, self.server.session.state(page))
+
+    def _is_allowed(self, query: dict[str, list[str]]) -> bool:
+        """The right token, and a Host that is really this computer's address."""
+        token = query.get("token", [""])[0]
+        address, port = self.connection.getsockname()[:2]
+        return hmac.compare_digest(token.encode(), self.server.token.encode()) \
+            and self.headers.get("Host") in (f"{address}:{port}", f"localhost:{port}")
+
+    def _send_json(self, status: int, data: object) -> None:
+        self._send(status, "application/json", json.dumps(data).encode())
+
+    def _send(self, status: int, kind: str, body: bytes) -> None:
+        self._send_head(status, kind, {"Content-Length": str(len(body))})
+        self.wfile.write(body)
+
+    def _send_head(self, status: int, kind: str, extra: dict[str, str]) -> None:
+        self.send_response(status)
+        for name, value in {"Content-Type": kind, "Cache-Control": "no-store",
+                            "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
+                            "Referrer-Policy": "same-origin", **extra}.items():
+            self.send_header(name, value)
+        self.end_headers()
+
+    def _send_file(self, path: Path | None) -> None:
+        if path is None:
+            return self._send_json(404, {"error": "not_found"})
+        with open(path, "rb") as file:
+            self._send_head(200, "application/octet-stream", {
+                "Content-Length": str(os.fstat(file.fileno()).st_size),
+                "Content-Disposition": f'attachment; filename="{path.parent.name}-{path.name}"'})
+            shutil.copyfileobj(file, self.wfile)
+
+    def _send_video(self, view: str) -> None:
+        """Pictures one after the other, always the newest one."""
+        feed = self.server.session.feed
+        self.close_connection = True
+        if view not in VIEWS or not feed.live:
+            return self._send_json(404, {"error": "no_video"})
+        self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, VIDEO_BUFFER_BYTES)
+        self._send_head(200, "multipart/x-mixed-replace; boundary=picture",
+                        {"Connection": "close"})
+        self.wfile.write(b"--picture\r\n")
+        number = 0
+        while feed.live:
+            if (news := feed.next_jpeg(view, number, 1.0)) is None:
+                continue
+            number, jpeg = news
+            # The separator goes right after the picture: browsers show it only then.
+            self.wfile.write(b"Content-Type: image/jpeg\r\nContent-Length: %d\r\n\r\n"
+                             % len(jpeg) + jpeg + b"\r\n--picture\r\n")
+
+    def log_message(self, *_: object) -> None:
+        """The page asks for news many times a second, so requests are not printed."""
+
+
+# Every action the page may ask for. Names that are not here do not exist.
+ACTIONS: dict[str, Callable[[CarSession, str, dict], None]] = {
+    "connect": lambda session, page, data: session.connect(data["source"]),
+    "disconnect": lambda session, page, data: session.disconnect(),
+    "choose": lambda session, page, data: session.choose(data["mode"], data["limit"]),
+    "go": lambda session, page, data: session.go(page, int(data["seq"])),
+    "stop": lambda session, page, data: session.stop(page, int(data["seq"])),
+    "hold": lambda session, page, data: session.hold(page, int(data["seq"]), data["wheel"],
+                                                     data["gas"]),
+    "beat": lambda session, page, data: session.beat(page, data["driving"] is True),
+    "lap": lambda session, page, data: session.lap(),
+    "tool": lambda session, page, data: session.tool(page, data["name"]),
+    "answer": lambda session, page, data: session.answer(data["id"], data["answer"]),
+}
+
+
+def lan_addresses(car_ip: str = "172.16.11.1") -> list[str]:
+    """This computer's addresses on its networks. The one that reaches the car comes first."""
+    found = []
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+        try:
+            probe.connect((car_ip, 9))  # sends nothing, only picks the network card
+            found.append(probe.getsockname()[0])
+        except OSError:
+            pass
+    try:
+        found += [info[4][0] for info in socket.getaddrinfo(socket.gethostname(), None,
+                                                            socket.AF_INET)]
+    except OSError:
+        pass
+    return [a for a in dict.fromkeys(found) if not a.startswith("127.")]

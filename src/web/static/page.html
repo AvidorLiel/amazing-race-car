@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>לוח הנהיגה</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  --page: #f2f4f6; --card: #fff; --ink: #12161c; --soft: #4d5663; --line: #d3d8de;
+  --stop: #c4001a; --go: #08713a; --blue: #1d5fbf; --warn: #8a4b00; --warn-bg: #fff3d6;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--page); color: var(--ink); padding-bottom: 150px;
+  font: 17px/1.45 "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+}
+button, select { font: inherit; color: inherit; }
+button { cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums;
+  text-align: right; }
+
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; max-width: 1240px;
+  margin: auto; min-height: 60px; }
+h1 { font-size: 20px; margin: 0; }
+h2 { font-size: 17px; margin: 0 0 10px; }
+#phase { font-weight: 600; color: var(--soft); }
+#phase.moving { color: var(--go); }
+header button { margin-inline-start: auto; }
+
+main { display: grid; gap: 12px; padding: 0 12px; max-width: 1240px; margin: auto; }
+.column { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+  padding: 14px; min-width: 0; }
+.plain { background: var(--card); border: 1px solid #9aa3ae; border-radius: 8px;
+  min-height: 44px; padding: 6px 16px; font-weight: 600; }
+.plain:disabled { color: #88909b; border-color: var(--line); }
+.main { background: var(--blue); border-color: var(--blue); color: #fff; }
+.main:disabled { background: #dfe3e8; border-color: #dfe3e8; }
+.choice { display: flex; border: 1px solid #9aa3ae; border-radius: 8px; overflow: hidden; }
+.choice button { flex: 1; min-height: 44px; border: 0; background: var(--card);
+  border-inline-start: 1px solid var(--line); font-weight: 600; padding: 4px 6px; }
+.choice button:first-child { border-inline-start: 0; }
+.choice button[aria-pressed=true] { background: var(--ink); color: #fff; }
+.choice button:disabled:not([aria-pressed=true]) { color: #88909b; }
+.choice button:focus-visible { outline-offset: -4px; }
+.field { margin-bottom: 14px; }
+.label { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
+input[type=range] { width: 100%; height: 36px; accent-color: var(--blue); margin: 0; }
+.note { color: var(--soft); font-size: 15px; margin: 6px 0 0; }
+
+#notice { background: var(--warn-bg); color: var(--warn); border: 1px solid #e5c06a;
+  border-radius: 10px; padding: 10px 14px; font-weight: 600; }
+#screen { position: relative;
+  background: #1b2027; border-radius: 8px; aspect-ratio: 16/9; overflow: hidden;
+  display: grid; place-items: center; color: #dbe0e6; text-align: center; }
+#screen img { position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: contain; display: block; }
+#views { margin-top: 10px; }
+
+#pads { padding-bottom: 12px;
+  display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; direction: ltr; }
+#pads button { min-height: 84px; border-radius: 12px; border: 2px solid var(--ink);
+  background: var(--card); font-size: 20px; font-weight: 700; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#pads button.held { background: var(--ink); color: #fff; }
+#pads button:disabled { color: #88909b; border-color: var(--line); }
+
+.bar { margin-bottom: 12px; }
+.track { position: relative; height: 16px; background: #e3e7ec; border-radius: 4px;
+  direction: ltr; }
+.track i { position: absolute; top: 0; bottom: 0; background: var(--blue); border-radius: 4px; }
+.track b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.ends { display: flex; justify-content: space-between; font-size: 14px; color: var(--soft);
+  direction: ltr; }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px;
+  margin: 0; }
+dt { font-size: 14px; color: var(--soft); }
+dd { margin: 0; font-weight: 700; font-size: 18px; }
+canvas { width: 100%; height: 150px; display: block; }
+#clock { font-size: 44px; font-weight: 700; line-height: 1.1; }
+.lap { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+ol { margin: 8px 0 0; padding-inline-start: 24px; columns: 3; }
+
+details { border-top: 1px solid var(--line); }
+summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
+  font-weight: 600; }
+summary::before { content: "+"; width: 22px; font-size: 20px; }
+details[open] summary::before { content: "–"; }
+details p { margin: 0 0 10px; }
+details .plain { margin-bottom: 14px; }
+#result { background: #eaf1fb; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+#result p { margin: 4px 0; overflow-wrap: anywhere; }
+#runs { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; }
+#runs li { border-top: 1px solid var(--line); padding: 8px 0; }
+#runs a { display: inline-block; padding: 8px 0; margin-inline-end: 18px; color: var(--blue);
+  font-weight: 600; }
+
+footer { position: fixed; inset: auto 0 0; background: var(--card); z-index: 2;
+  border-top: 1px solid var(--line); box-shadow: 0 -2px 12px #0002;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+footer > * { max-width: 1216px; margin: auto; }
+#ask { padding: 4px 0 12px; }
+#ask p { font-size: 20px; font-weight: 700; margin: 0 0 10px; }
+#answers { display: flex; gap: 10px; }
+#answers button { flex: 1; min-height: 54px; }
+.drive { display: flex; gap: 12px; }
+#go, #stop { border: 0; border-radius: 12px; color: #fff; font-weight: 800; }
+#go { flex: 1; background: var(--go); font-size: 26px; }
+#go:disabled { background: #dfe3e8; color: #69727e; }
+#stop { flex: 2.6; background: var(--stop); font-size: 40px; height: 96px; }
+#stop:active { background: #8f0013; }
+#stop small { display: none; font-size: 16px; font-weight: 600; }
+
+@media (min-width: 900px) {
+  main { grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); }
+  .status { grid-template-columns: 1fr 1fr; display: grid; gap: 0 24px; }
+  .status dl { grid-column: 1 / -1; }
+  #stop small { display: block; }
+  #screen { aspect-ratio: auto; height: calc(100vh - 480px); min-height: 240px; }
+  body.manual #screen { height: calc(100vh - 552px); }
+  #pads button { min-height: 60px; }
+  #stop { line-height: 1.1; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>לוח הנהיגה</h1>
+  <span id="phase" role="status">מתחבר ללוח…</span>
+  <button id="disconnect" class="plain" hidden>ניתוק</button>
+</header>
+<main>
+  <div class="column">
+    <div id="notice" role="alert" hidden></div>
+    <section class="card">
+      <div id="screen"><span id="blank">אין תמונה. בחרו מכונית ולחצו על התחברות.</span>
+        <img id="video" alt="תמונה חיה מהמכונית" hidden></div>
+      <div id="views" class="choice" role="group" aria-label="סוג התמונה">
+        <button data-view="overlay">עם סימונים</button>
+        <button data-view="raw">מצלמה</button>
+        <button data-view="road">מלמעלה</button>
+      </div>
+    </section>
+    <section class="card status" id="gauges" hidden>
+      <div class="bar"><div class="label">הגה <span id="wheel" class="num"></span></div>
+        <div class="track"><i id="wheel-bar"></i><b style="left:50%"></b></div>
+        <div class="ends"><span>שמאלה</span><span>ימינה</span></div></div>
+      <div class="bar"><div class="label">מהירות <span id="speed" class="num"></span></div>
+        <div class="track"><i id="speed-bar" style="left:0"></i><b id="speed-limit"></b></div>
+        <div class="ends"><span>0%</span><span id="speed-end"></span></div></div>
+      <dl>
+        <div><dt>נוהג לפי</dt><dd id="mode"></dd></div>
+        <div><dt>פעולה מתוכננת</dt><dd id="action"></dd></div>
+        <div><dt>רואה כביש</dt><dd id="road"></dd></div>
+        <div><dt>ביטחון</dt><dd id="confidence" class="num"></dd></div>
+        <div><dt>זמן עיבוד</dt><dd id="latency"></dd></div>
+      </dl>
+    </section>
+  </div>
+
+  <div class="column">
+    <section class="card" id="plan-card" hidden>
+      <h2>מהירות מתוכננת לשניות הקרובות</h2>
+      <canvas id="plan" role="img" aria-label="גרף המהירות המתוכננת"></canvas>
+    </section>
+    <section class="card" id="laps-card" hidden>
+      <div class="lap"><div><h2 style="margin:0">זמן מאז סע</h2>
+        <div id="clock" class="num">0.0</div></div>
+        <button id="lap" class="plain">סיום הקפה</button></div>
+      <p class="note" id="lap-note"></p>
+      <ol id="laps"></ol>
+    </section>
+    <section class="card" id="setup">
+      <div class="field"><div class="label">מכונית</div>
+        <div id="sources" class="choice" role="group" aria-label="מכונית">
+          <button data-source="sim">מדומה (תרגול)</button>
+          <button data-source="car">אמיתית</button></div>
+        <p class="note" id="source-note"></p></div>
+      <div class="field"><div class="label">מי נוהג</div>
+        <div id="modes" class="choice" role="group" aria-label="מי נוהג">
+          <button data-mode="race">מירוץ</button>
+          <button data-mode="lane">נתיב</button>
+          <button data-mode="manual">ידני</button></div>
+        <p class="note" id="mode-note"></p></div>
+      <div class="field"><label class="label" for="limit">מהירות מרבית
+        <span id="limit-text" class="num"></span></label>
+        <input id="limit" type="range" min="10" max="40" step="1">
+        <p class="note" id="limit-note"></p></div>
+      <button id="connect" class="plain main" style="width:100%">התחברות</button>
+    </section>
+    <section class="card">
+      <h2>בדיקות</h2>
+      <div id="result" role="status" hidden></div>
+      <p class="note" id="tools-note">כדי להפעיל בדיקה צריך קודם להתחבר.</p>
+      <details name="tool"><summary>בדיקת המכונית</summary>
+        <p>הרימו את המכונית כך שכל הגלגלים באוויר. היא תזיז את ההגה ואת המנוע ותשאל מה ראיתם.</p>
+        <button class="plain" data-tool="check">התחלת הבדיקה</button></details>
+      <details name="tool"><summary>בדיקת המנוע</summary>
+        <p>הרימו את המכונית כך שכל הגלגלים באוויר. העוצמה תעלה בהדרגה עד שהמנוע יזוז.</p>
+        <button class="plain" data-tool="motor">התחלת הבדיקה</button></details>
+      <details name="tool"><summary>מדידת השהיה</summary>
+        <p>שימו את המכונית על המסלול עם חצי מטר פנוי לפניה. היא תיסע קדימה חמש פעמים,
+          בכל פעם דחיפה קצרה.</p>
+        <button class="plain" data-tool="latency">התחלת המדידה</button></details>
+    </section>
+    <section class="card">
+      <h2>נסיעות שמורות</h2>
+      <p class="note">את הסרטונים צריך להוריד ולפתוח בנגן וידאו. רוב הדפדפנים לא מנגנים אותם.</p>
+      <ul id="runs"></ul>
+    </section>
+  </div>
+</main>
+<footer>
+  <div id="ask" hidden role="alertdialog" aria-labelledby="question">
+    <p id="question"></p><div id="answers"></div></div>
+  <section id="pads" hidden aria-label="נהיגה ידנית">
+    <button data-pad="left">שמאלה</button>
+    <button data-pad="right">ימינה</button>
+    <button data-pad="gas">גז</button>
+  </section>
+  <div class="drive">
+    <button id="stop">עצור<small>או מקש רווח</small></button>
+    <button id="go" disabled>סע</button>
+  </div>
+</footer>
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const all = selector => [...document.querySelectorAll(selector)];
+const token = new URLSearchParams(location.search).get("token") || "";
+const me = "p" + Math.random().toString(36).slice(2, 12);   // tells this page from other pages
+const link = (path, extra = "") => `${path}?token=${encodeURIComponent(token)}${extra}`;
+
+const PHASES = {idle: "לא מחובר", connecting: "מתחבר…", ready: "מוכן, עומד במקום",
+  driving: "נוסע", tool: "בבדיקה", disconnecting: "מתנתק…"};
+const MODES = {chain: "קו אמצע", wall: "קו צד", memory: "זיכרון", stop: "עומד", manual: "ידיים",
+  road: "אזור הכביש"};
+const ACTIONS = {accelerate: "מאיץ", hold: "שומר מהירות", brake: "בולם", stop: "עוצר"};
+const REASONS = {
+  no_contact: "המכונית נעצרה: הקשר עם הדף שלחץ על סע נותק ליותר משנייה.",
+  video_lost: "המכונית נעצרה: אין תמונה מהמצלמה. כשהתמונה תחזור, לחצו שוב על סע."};
+const ERRORS = {
+  busy: "כבר יש חיבור פעיל. נתקו אותו קודם.", driving: "אי אפשר בזמן נסיעה. עצרו קודם.",
+  not_ready: "המכונית עוד לא מוכנה.", only_sim: "הלוח הופעל לתרגול בלבד, בלי מכונית אמיתית.",
+  no_video: "אין וידאו. בדקו שהמכונית דלוקה, שהמחשב מחובר ל-Wi-Fi שלה (WL_FPV_CAR) " +
+    "ושהאפליקציה בטלפון סגורה.",
+  video_lost: "התמונה נעלמה באמצע הבדיקה. התחברו מחדש ונסו שוב.",
+  crash: "התוכנה נתקלה בתקלה והמכונית נעצרה. התחברו מחדש.",
+  forbidden: "הקישור לא תקין. פתחו את הכתובת שמופיעה בחלון של התוכנה.",
+  bad_request: "הבקשה לא תקינה."};
+const MODE_NOTES = {race: "רואה את אזור הכביש ומתכנן מתי להאיץ ומתי לבלום.",
+  lane: "עוקב אחרי הקו המקווקו באמצע, במהירות קבועה.",
+  manual: "אתם נוהגים. המכונית נוסעת רק כל עוד לוחצים על גז."};
+
+let state = {phase: "idle", laps: []};
+let source = "sim", view = "overlay";
+let seq = 0, shownSeq = 0, driveSeq = 0;
+let wantDrive = false;   // only while true do heartbeats keep the car moving
+let receivedMs = 0, refusal = "", lostSince = 0;
+
+async function post(action, data = {}, wait = 900) {
+  const number = ++seq;
+  const answer = await fetch(link("/api/" + action), {
+    method: "POST", headers: {"Content-Type": "application/json"}, keepalive: action === "stop",
+    signal: AbortSignal.timeout ? AbortSignal.timeout(wait) : undefined,
+    body: JSON.stringify({page: me, seq: number, ...data})});
+  const body = await answer.json();
+  lostSince = 0;
+  if (!answer.ok) throw new Error(body.error);
+  if (number > shownSeq) {
+    shownSeq = number;
+    if (number > driveSeq && !body.pilot) wantDrive = false;
+    accept(body);
+  }
+  return body;
+}
+
+async function ask(action, data) {
+  refusal = "";
+  try { return await post(action, data, 3000); }
+  catch (problem) { refusal = ERRORS[problem.message] || "הלוח לא ענה. נסו שוב."; render(); }
+}
+
+async function heartbeat() {
+  try { await post("beat", {driving: wantDrive}); }
+  catch (problem) {
+    if (problem.message === "forbidden") refusal = ERRORS.forbidden;
+    lostSince = lostSince || Date.now();
+    render();
+  }
+  setTimeout(heartbeat, wantDrive ? 150 : 350);
+}
+
+async function stop() {
+  wantDrive = false;     // even if this request is lost, the silence stops the car
+  release();
+  refusal = "";
+  for (let tries = 0; tries < 20; tries++) {
+    try { return await post("stop", {}, 500); }
+    catch { await new Promise(done => setTimeout(done, 100)); }
+    if (wantDrive) return;
+  }
+}
+
+async function start(action, data) {
+  wantDrive = true;
+  driveSeq = seq + 1;
+  if (!await ask(action, data)) wantDrive = false;
+}
+
+/* Hold to drive */
+const held = {left: new Set(), right: new Set(), gas: new Set()};
+let holdsWaiting = 0;
+function sendHold(always) {
+  if (state.driver !== "manual" || state.phase !== "driving" || !wantDrive) return;
+  if (holdsWaiting > 2 && !always) return;
+  const wheel = 50 + (held.right.size ? 50 : 0) - (held.left.size ? 50 : 0);
+  holdsWaiting++;
+  post("hold", {wheel, gas: held.gas.size > 0}, 500).catch(() => {}).finally(() => holdsWaiting--);
+}
+function setPad(name, finger, down) {
+  const before = held[name].size;
+  down ? held[name].add(finger) : held[name].delete(finger);
+  if (before === held[name].size) return;
+  document.querySelector(`[data-pad=${name}]`).classList.toggle("held", held[name].size > 0);
+  sendHold(true);
+}
+function release() {
+  for (const name in held) for (const finger of [...held[name]]) setPad(name, finger, false);
+}
+setInterval(() => {
+  if (held.left.size || held.right.size || held.gas.size) sendHold(false);
+}, 150);
+for (const pad of all("[data-pad]")) {
+  pad.addEventListener("pointerdown", event => {
+    if (pad.disabled) return;
+    pad.setPointerCapture(event.pointerId);
+    setPad(pad.dataset.pad, event.pointerId, true);
+  });
+  for (const end of ["pointerup", "pointercancel", "lostpointercapture"])
+    pad.addEventListener(end, event => setPad(pad.dataset.pad, event.pointerId, false));
+  pad.addEventListener("contextmenu", event => event.preventDefault());
+}
+const KEYS = {ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+  ArrowUp: "gas", KeyW: "gas"};
+document.addEventListener("keydown", event => {
+  if (event.code === "Space") {           // everywhere, also when a button is selected
+    event.preventDefault();
+    if (!event.repeat) stop();
+  } else if (KEYS[event.code] && state.driver === "manual" && state.phase === "driving") {
+    event.preventDefault();
+    setPad(KEYS[event.code], event.code, true);
+  }
+}, true);
+document.addEventListener("keyup", event => {
+  if (event.code === "Space") event.preventDefault();
+  if (KEYS[event.code]) setPad(KEYS[event.code], event.code, false);
+}, true);
+addEventListener("blur", release);
+for (const [target, name] of [[document, "visibilitychange"], [window, "pagehide"]])
+  target.addEventListener(name, () => {
+    if (wantDrive && (document.hidden || name === "pagehide")) stop();
+  });
+
+/* Buttons */
+$("stop").addEventListener("pointerdown", stop);   // on touch, before the finger is lifted
+$("stop").addEventListener("click", stop);
+$("go").onclick = () => start("go");
+$("connect").onclick = () => ask("connect", {source});
+$("disconnect").onclick = () => { wantDrive = false; ask("disconnect"); };
+$("lap").onclick = () => ask("lap");
+for (const b of all("[data-tool]")) b.onclick = () => start("tool", {name: b.dataset.tool});
+for (const b of all("[data-source]")) b.onclick = () => { source = b.dataset.source; render(); };
+for (const b of all("[data-mode]"))
+  b.onclick = () => ask("choose", {mode: b.dataset.mode, limit: +$("limit").value});
+$("limit").oninput = () => { $("limit-text").textContent = $("limit").value + "%"; };
+$("limit").onchange = () => ask("choose", {mode: state.driver, limit: +$("limit").value});
+for (const b of all("[data-view]")) b.onclick = () => { view = b.dataset.view; showVideo(); };
+
+/* Video */
+let playing = "";
+function showVideo() {
+  const live = ["ready", "driving", "tool"].includes(state.phase);
+  const wanted = live ? view : "";
+  for (const b of all("[data-view]"))
+    b.setAttribute("aria-pressed", b.dataset.view === view);
+  if (wanted === playing) return;
+  playing = wanted;
+  $("video").hidden = !live;
+  $("blank").hidden = live;
+  if (live) $("video").src = link("/video", `&view=${view}&t=${Date.now()}`);
+  else $("video").removeAttribute("src");
+}
+$("video").onerror = () => setTimeout(() => { playing = ""; showVideo(); }, 700);
+
+/* Drawing the state */
+function accept(news) {
+  const before = state;
+  state = news;
+  receivedMs = performance.now();
+  if (before.max_limit === undefined) {
+    $("limit").max = news.max_limit;
+    if (news.source) source = news.source;
+  }
+  if (document.activeElement !== $("limit") || before.limit !== news.limit)
+    $("limit").value = news.limit;
+  if (news.phase === "driving" && before.phase !== "driving") {
+    refusal = "";
+    scrollTo(0, 0);
+  }
+  if (before.phase !== news.phase && ["idle", "ready"].includes(news.phase)) {
+    loadRuns();
+    if (before.phase === "driving") setTimeout(loadRuns, 1500);   // the file is being closed
+  }
+  if (news.result && before.phase === "tool") setTimeout(() => $("result").scrollIntoView(
+    {block: "center"}), 50);
+  render();
+}
+
+function notice() {
+  if (lostSince && Date.now() - lostSince > 700)
+    return refusal || "אין קשר עם התוכנה במחשב. אם המכונית נסעה, היא נעצרת לבד.";
+  if (refusal) return refusal;
+  if (state.error) return (ERRORS[state.error] || state.error) +
+    (state.detail ? ` (${state.detail})` : "");
+  if (state.link_error) return "אי אפשר לשלוח פקודות למכונית: " + state.link_error;
+  if (state.phase === "ready" && !state.video) return REASONS.video_lost;
+  if (["ready", "driving"].includes(state.phase) && state.save_error)
+    return "הנסיעה לא נשמרת: " + state.save_error;
+  if (state.phase === "driving" && !state.pilot)
+    return "מישהו אחר נוהג עכשיו ממכשיר אחר. מכאן אפשר רק לעצור.";
+  return state.phase === "ready" ? REASONS[state.reason] || "" : "";
+}
+
+function render() {
+  const {phase} = state, live = ["ready", "driving", "tool"].includes(phase);
+  const manual = state.driver === "manual", still = ["idle", "ready"].includes(phase);
+  $("phase").textContent = PHASES[phase] +
+    (live ? (state.source === "sim" ? " · מכונית מדומה" : " · מכונית אמיתית") : "");
+  $("phase").className = phase === "driving" ? "moving" : "";
+  const text = notice();
+  $("notice").hidden = !text;
+  if ($("notice").textContent !== text) $("notice").textContent = text;
+
+  $("disconnect").hidden = !live && phase !== "connecting";
+  $("connect").hidden = phase !== "idle";
+  if (state.only_sim) source = "sim";
+  if (phase !== "idle" && state.source) source = state.source;
+  for (const b of all("[data-source]")) {
+    b.setAttribute("aria-pressed", b.dataset.source === source);
+    b.disabled = phase !== "idle" || (state.only_sim && b.dataset.source === "car");
+  }
+  $("source-note").textContent = state.only_sim ? ERRORS.only_sim : source === "car" ?
+    "לפני ההתחברות: המחשב ב-Wi-Fi של המכונית, והאפליקציה בטלפון סגורה." :
+    "מכונית מדומה על מסלול מדומה. שום דבר לא זז באמת.";
+  for (const b of all("[data-mode]")) {
+    b.setAttribute("aria-pressed", b.dataset.mode === state.driver);
+    b.disabled = !still;
+  }
+  $("mode-note").textContent = MODE_NOTES[state.driver] || "";
+  $("limit").disabled = !still;
+  $("limit-text").textContent = $("limit").value + "%";
+  $("limit-note").textContent = still ?
+    "התחילו לאט. במכונית האמיתית המנוע מתחיל לזוז רק בערך מ-25%." :
+    "";
+
+  $("go").disabled = phase !== "ready" || !state.video;
+  const pads = manual && live && phase !== "tool";
+  document.body.classList.toggle("manual", pads);
+  $("pads").hidden = !pads;
+  for (const pad of all("[data-pad]")) pad.disabled = phase !== "driving" || !state.pilot;
+
+  $("setup").hidden = ["driving", "tool"].includes(phase);   // locked then anyway
+  $("gauges").hidden = !live;
+  if (live) {
+    const wheel = Math.round(state.wheel), speed = Math.round(state.speed);
+    const side = wheel - 50;
+    $("wheel").textContent = `${wheel}%`;
+    $("wheel-bar").style.left = Math.min(50, wheel) + "%";
+    $("wheel-bar").style.width = Math.abs(side) + "%";
+    const top = Math.max(state.max_limit, speed);
+    $("speed").textContent = `${speed}%`;
+    $("speed-bar").style.width = 100 * speed / top + "%";
+    $("speed-limit").style.left = `calc(${100 * state.limit / top}% - 1px)`;
+    $("speed-end").textContent = `${top}%`;
+    const sees = state.road ? state.road.visible : state.confidence > 0;
+    const sure = state.road ? state.road.confidence : state.confidence;
+    $("mode").textContent = MODES[state.mode] || state.mode;
+    $("action").textContent = state.plan ? ACTIONS[state.plan.action] || state.plan.action : "–";
+    $("road").textContent = sees ? "כן" : "לא";
+    $("confidence").textContent = Math.round(100 * sure) + "%";
+    $("latency").textContent = state.latency_ms === null ? "–" :
+      Math.round(state.latency_ms) + " מ״ש";
+  }
+  $("plan-card").hidden = !live || !state.plan;
+  if (live && state.plan) drawPlan(state.plan);
+
+  const real = state.source === "car";
+  $("laps-card").hidden = !live && !state.seconds;
+  $("lap").hidden = !real;
+  $("lap").disabled = phase !== "driving";
+  $("lap-note").textContent = real ? "לחצו על סיום הקפה בכל פעם שהמכונית עוברת את קו ההתחלה."
+    : "הקפות נספרות לבד, כי במכונית המדומה ידוע כמה היא נסעה.";
+  const laps = state.laps.map(lap => lap.toFixed(1)).join("|");
+  if ($("laps").dataset.shown !== laps) {
+    $("laps").dataset.shown = laps;
+    $("laps").replaceChildren(...state.laps.map(lap => element("li", lap.toFixed(1))));
+  }
+  for (const b of all("[data-tool]")) b.disabled = phase !== "ready";
+  $("tools-note").hidden = phase === "ready" || phase === "tool";
+  $("tools-note").textContent = phase === "driving" ? "כדי להפעיל בדיקה צריך קודם לעצור." :
+    "כדי להפעיל בדיקה צריך קודם להתחבר.";
+  $("result").hidden = !state.result;
+  if (state.result) $("result").replaceChildren(
+    ...state.result.lines.map(line => element("p", line)));
+
+  const question = state.question;
+  $("ask").hidden = !question;
+  if (question && $("ask").dataset.id !== String(question.id)) {
+    $("ask").dataset.id = question.id;
+    $("question").textContent = question.text;
+    $("answers").replaceChildren(...question.buttons.map(({answer, text}) => {
+      const button = element("button", text);
+      button.className = "plain main";
+      button.onclick = () => ask("answer", {id: question.id, answer});
+      return button;
+    }));
+  }
+  if (!question) delete $("ask").dataset.id;
+  document.body.style.paddingBottom = document.querySelector("footer").offsetHeight + 16 + "px";
+  showVideo();
+}
+
+function element(tag, text) {
+  const made = document.createElement(tag);
+  made.textContent = text;
+  return made;
+}
+
+setInterval(() => {
+  const more = state.phase === "driving" ? (performance.now() - receivedMs) / 1000 : 0;
+  $("clock").textContent = ((state.seconds || 0) + Math.min(more, 1)).toFixed(1);
+}, 100);
+
+function drawPlan({time_s: times, speed_cm_s: speeds}) {
+  const canvas = $("plan"), scale = devicePixelRatio || 1;
+  const width = canvas.clientWidth, height = canvas.clientHeight;
+  if (canvas.width !== Math.round(width * scale)) {
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+  }
+  const pen = canvas.getContext("2d");
+  pen.setTransform(scale, 0, 0, scale, 0, 0);
+  pen.clearRect(0, 0, width, height);
+  pen.font = "13px 'Segoe UI', system-ui, Arial, sans-serif";
+  const left = 30, bottom = height - 24, top = 22, right = width - 14;
+  const lastS = Math.max(2, Math.ceil(Math.min(5, times[times.length - 1] || 0)));
+  const most = Math.max(20, Math.ceil(Math.max(0, ...speeds) / 20) * 20);
+  const x = s => left + (right - left) * s / lastS;
+  const y = v => bottom - (bottom - top) * v / most;
+  pen.lineWidth = 1;
+  pen.strokeStyle = "#dfe3e8";
+  pen.fillStyle = "#4d5663";
+  for (const value of [0, most / 2, most]) {
+    pen.beginPath(); pen.moveTo(left, y(value)); pen.lineTo(right, y(value)); pen.stroke();
+    pen.textAlign = "right"; pen.direction = "ltr";
+    pen.fillText(value, left - 6, y(value) + 4);
+  }
+  for (let s = 0; s <= lastS; s++) {
+    pen.textAlign = s ? "center" : "left"; pen.direction = "rtl";
+    pen.fillText(s ? (s === 1 ? "שנייה" : s) : "עכשיו", x(s), height - 6);
+  }
+  pen.textAlign = "left";
+  pen.fillText("ס״מ לשנייה", 0, 12);
+  if (times.length < 2) return;
+  pen.save();
+  pen.beginPath(); pen.rect(left, 0, right - left + 2, height); pen.clip();
+  pen.strokeStyle = "#1d5fbf"; pen.lineWidth = 2.5; pen.lineJoin = "round";
+  pen.beginPath();
+  times.forEach((s, k) => k ? pen.lineTo(x(s), y(speeds[k])) : pen.moveTo(x(s), y(speeds[k])));
+  pen.stroke();
+  pen.restore();
+}
+
+async function loadRuns() {
+  try {
+    const answer = await fetch(link("/runs"));
+    if (!answer.ok) return;
+    const NAMES = {"raw.mp4": "וידאו", "overlay.mp4": "וידאו עם סימונים",
+      "commands.csv": "פקודות", "telemetry.csv": "נתונים"};
+    const rows = (await answer.json()).map(run => {
+      const row = element("li", "");
+      const [, y, m, d, hour, minute] =
+        run.name.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/) || [];
+      const when = y ? `${d}.${m}.${y} ${hour}:${minute}` : run.name;
+      row.append(element("strong", `${when} · ${Math.round(run.seconds)} שניות`),
+        element("br", ""));
+      for (const [file, bytes] of Object.entries(run.files)) {
+        const size = bytes > 1e5 ? ` (${(bytes / 1e6).toFixed(1)} מ״ב)` : "";
+        const anchor = element("a", NAMES[file] + size);
+        anchor.href = link(`/runs/${run.name}/${file}`);
+        anchor.download = "";
+        row.append(anchor);
+      }
+      return row;
+    });
+    $("runs").replaceChildren(...(rows.length ? rows : [element("li", "אין עדיין נסיעות.")]));
+  } catch { /* the next change of phase tries again */ }
+}
+
+render();
+loadRuns();
+heartbeat();
+</script>
+</body>
+</html>

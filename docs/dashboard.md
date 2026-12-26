@@ -1,0 +1,65 @@
+# Dashboard
+
+One web page that connects, drives, tests and shows everything. Do the
+[setup](simulator.md) first. Commands start with `.venv\Scripts\python`.
+
+| Command | What it does |
+| --- | --- |
+| `-m tools.dashboard --fake` | Practice. It can never connect to the real car |
+| `-m tools.dashboard` | Simulated or real car. The page works only on this computer |
+| `-m tools.dashboard --phone` | Also from a phone on the same Wi-Fi |
+
+Open the address it prints. For the real car, join the car's Wi-Fi first and close the phone app.
+The page itself needs no internet. Ctrl+C in the terminal stops the car and ends the program.
+
+## Driving
+
+1. Choose the car, who drives, and the highest speed. Then press "התחברות".
+2. Check that the picture moves and the road is marked. Press "סע" (go).
+3. "עצור" (stop) or SPACE stops the car, from any page that is open.
+
+| Who drives | What it does |
+| --- | --- |
+| מירוץ | `RaceDriver`: segments the road and plans the speed ahead |
+| נתיב | `LaneDriver`: follows the center dashes |
+| ידני | You: hold "גז" to move, and left/right to steer. Arrows and WASD work too |
+
+The clock runs from "סע". With the simulated car, laps are counted by the distance it drove. With
+the real car nobody knows that, so press "סיום הקפה" each time it passes the line.
+
+"בדיקות" runs the same tests as `tools.car` (check, motor, latency). They only show a suggested
+value. You write it into the config file yourself.
+
+## What stops the car
+
+- STOP. The zero is sent from the request itself, it does not wait for the driving loop.
+- Letting go in manual mode. If the "let go" message is lost, it counts as released after 0.5 s.
+- The page that pressed "סע" is silent for 1 s: closed, phone locked, or no Wi-Fi.
+- No new picture for 0.3 s, a crash of the driver, Disconnect, or Ctrl+C.
+
+After each of these only "סע" starts it again. Connecting again never does.
+If the computer itself loses the car's Wi-Fi, no stop can arrive. See [real-car.md](real-car.md).
+
+## Phone: read before relying on it
+
+- The phone needs the car's Wi-Fi to accept a **second device. This was never tested.** If the phone
+  cannot join, or the video stops when it does, drive from the computer.
+- Windows Firewall may ask for permission the first time. Allow Python on public networks too:
+  Windows usually treats the car's Wi-Fi as public. Without that the phone sees nothing.
+- The phone may warn that this Wi-Fi has no internet. Stay connected to it.
+- The address contains a secret that changes on every start. Whoever has it can drive the car.
+  The connection is not encrypted.
+- Keep the screen on. A locked phone stops the car.
+
+## Good to know
+
+- Videos are `mp4v`. Most browsers do not play that, so download them and open them in a player.
+- One recording is saved for each drive, from "סע" to stop, in `runs/<time>/`.
+- Only one connection at a time. Do not run `tools.car` next to the dashboard.
+
+## How it works
+
+`src/car/session.py` still does the driving, unchanged. `WebWindow` takes the place of the desktop
+window and gives the loop its keys (G, SPACE, Q). `SafeLink` sits between the loop and the car and
+lets speed through only while `DrivePermit` is valid. `VideoFeed` makes JPEGs in its own thread from
+the newest picture only, so a slow phone cannot delay driving.
