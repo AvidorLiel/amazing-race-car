@@ -45,8 +45,9 @@ well for a while, and then left the road. That was not timed.
 
 | What | Car 1 | Car 2 | Written in |
 | --- | --- | --- | --- |
-| Turning circle, left | 31 cm | | `configs/sim.yaml` |
-| Turning circle, right | 44.5 cm | | `configs/sim.yaml` |
-| Delay | | | `configs/sim.yaml` |
+| Turning circle, left, with byte 64 | 31 cm | | not used any more: full lock is now 32 |
+| Turning circle, right, with byte 192 | 44.5 cm | | not used any more: full lock is now 224 |
+| Turning circle at full lock, left / right | | | `car` in `configs/real.yaml` |
+| Delay | | | `car` in `configs/real.yaml` |
 | Speed at 35% and at 80% | | | `configs/race.yaml` |
 | Stops alone when Wi-Fi drops | | | |

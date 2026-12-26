@@ -10,7 +10,7 @@
 
 Keys: A/D steer, C center, W/S faster/slower, SPACE stop, R restart, Q or Esc quit.
       1/2/3 put a tree/barrier/ramp on the road ahead, X removes all obstacles.
-Click the window first and use an English keyboard layout.
+Click the window first.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from src.control.keyboard import apply_key, lower
+from src.control.keyboard import apply_key, english
 from src.control.lane_driver import (LaneDriver, load_driver_config, load_obstacle_settings,
                                      with_speed)
 from src.core.config import load_config
@@ -129,8 +129,7 @@ def play(sim: Simulator, track: Track, make_driver: Callable[[], Driver] | None)
         sim.send(wheel, speed)
         time_s, frame = sim.read()
         spent_ms = (time.perf_counter() - started) * 1000
-        key = cv2.waitKey(max(1, round(1000 / sim.fps() - spent_ms))) & 0xFF
-        key = lower(key)
+        key = english(cv2.waitKeyEx(max(1, round(1000 / sim.fps() - spent_ms))))
         if key in (ord("q"), 27) or cv2.getWindowProperty(WINDOW, cv2.WND_PROP_VISIBLE) < 1:
             break
         if key == ord("r"):

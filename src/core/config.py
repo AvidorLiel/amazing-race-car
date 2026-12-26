@@ -1,7 +1,7 @@
 """Simulator settings, loaded from YAML. Unknown or missing keys are errors."""
 from __future__ import annotations
 
-from dataclasses import dataclass, fields
+from dataclasses import dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -103,6 +103,15 @@ def build_section(cls: type, section: str, raw: Any) -> Any:
         raise ValueError(f"section '{section}': unknown keys {sorted(unknown)}, "
                          f"missing keys {sorted(missing)}")
     return cls(**raw)
+
+
+def as_real_car(sim: SimConfig, path: str | Path) -> SimConfig:
+    """The settings of the simulated car, with the values that were measured on the real one."""
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    changes = raw.get("car") or {}
+    if unknown := set(changes) - {f.name for f in fields(CarConfig)}:
+        raise ValueError(f"section 'car' of {path}: unknown keys {sorted(unknown)}")
+    return replace(sim, car=replace(sim.car, **changes))
 
 
 def load_config(path: str | Path) -> SimConfig:

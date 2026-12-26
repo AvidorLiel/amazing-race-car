@@ -14,12 +14,25 @@ link:
   resume_s: 0.0              # video back within this long after such a stop: drive on without G.
                              # 0: always wait for G. For the race try 5, and keep a hand on SPACE
   # Byte values inside the packet. If a direction is reversed, swap the values around 128.
-  steer_left_byte: 64
+  # Full lock. 64 and 192, the starter code's values, do not turn the wheels all the way: another
+  # team with this model measured a 33 cm circle at 64 and 24 cm at 32, and no gain beyond that
+  # (github.com/Haim-Barby/mobilcar, car_calibration). To be measured again on our car.
+  steer_left_byte: 32
   steer_center_byte: 128     # change by a few if the car pulls to one side
-  steer_right_byte: 192
-  full_speed_byte: 160       # [GUESS] byte sent at 100% speed, so 30% gives 138, the
-                             # "gentle forward" of the starter code
+  steer_right_byte: 224
+  # Motor power: 128 is stop. Ours turns its wheels at 136 in the air, but on the floor cars of this
+  # model start to move only at 142-148 (measured by two other teams, more on a tired battery).
+  # So 1% speed already sends motor_start_byte. If the car still stands, the program adds power by
+  # itself until it moves (src/car/start_power.py).
+  motor_start_byte: 144
+  full_speed_byte: 160       # [estimated] at 100%, about 47 cm/s by their measurements. The slowest
+                             # speed mode of the phone app goes up to 166
   max_speed_pct: 100.0       # never drive faster than this, whatever is asked. Raised from 40 on
                              # 26 Dec: the car drove well at 55 on the track
   max_reverse_pct: 40.0      # the same for driving backward, used only to get back on the road.
                              # 0 turns driving backward off
+
+# Where the real car differs from the simulated one: any value of `car` in configs/sim.yaml.
+car:
+  command_latency_s: 0.22    # [estimated] from the camera to the wheels, with one decoding thread.
+                             # Replace it with the result of: python -m tools.car latency

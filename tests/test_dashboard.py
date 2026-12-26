@@ -582,9 +582,9 @@ def test_motor_tool_suggests_a_value_and_changes_no_file(desk, monkeypatch):
     desk.connect()
     with Heart(desk):
         desk.post("tool", name="motor")
-        answer_all(desk, ["", "n", "f"])
+        answer_all(desk, ["", "n", "n", "f"])
         wait_until(lambda: desk.state()["phase"] == "ready")
-    assert "full_speed_byte: 195" in desk.state()["result"]["lines"][0]
+    assert "motor_start_byte: 152" in desk.state()["result"]["lines"][0]
     assert (ROOT / "configs/real.yaml").read_bytes() == before
 
 

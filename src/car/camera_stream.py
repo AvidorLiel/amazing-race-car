@@ -42,13 +42,22 @@ def set_ffmpeg_option(name: str, value: str) -> None:
 
 
 def open_car_video(config: LinkConfig) -> cv2.VideoCapture:
+    """The newest picture as soon as possible, because every delay makes the car turn late.
+
+    FFmpeg decodes with one thread for each processor core, and every thread holds one picture
+    back: 0.04 s each, 0.3 s with 8 cores and 0.5 s with 12. One is quick enough for this video.
+    It also waits for packets that come out of order. The car is one Wi-Fi hop away, so a missing
+    packet is lost, not late.
+    """
     set_ffmpeg_option("OPENCV_FFMPEG_CAPTURE_OPTIONS",
-                      f"rtsp_transport;{config.video_transport}|fflags;nobuffer|flags;low_delay")
+                      f"rtsp_transport;{config.video_transport}|fflags;nobuffer|flags;low_delay"
+                      "|max_delay;0|reorder_queue_size;0")
     # Wi-Fi glitches flood the terminal with decoder messages. The program reports them itself.
     set_ffmpeg_option("OPENCV_FFMPEG_LOGLEVEL", "-8")
     set_ffmpeg_option("OPENCV_LOG_LEVEL", "ERROR")
     return cv2.VideoCapture(config.video_url, cv2.CAP_FFMPEG,
-                            [cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, OPEN_TIMEOUT_MS,
+                            [cv2.CAP_PROP_N_THREADS, 1,
+                             cv2.CAP_PROP_OPEN_TIMEOUT_MSEC, OPEN_TIMEOUT_MS,
                              cv2.CAP_PROP_READ_TIMEOUT_MSEC, READ_TIMEOUT_MS])
 
 

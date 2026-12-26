@@ -5,11 +5,15 @@ import math
 import socket
 import threading
 import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import yaml
 
+from src.car.start_power import StartPower
 from src.core.config import build_section
 from src.core.types import WHEEL_STRAIGHT
 
@@ -17,6 +21,7 @@ from src.core.types import WHEEL_STRAIGHT
 PACKET = bytes.fromhex("ca 47 d5 00 00 00 00 00 66 80 80 80 00 00 80 99")
 STEER, THROTTLE, EXTRA, CHECKSUM = 9, 10, 11, 14
 NO_THROTTLE = 128
+ONLY_PROGRAM_PORT = 23460  # on this computer only. Taken while a program drives the car
 CLOSING_S = 0.5  # repeat the stop this long before disconnecting
 
 
@@ -34,6 +39,7 @@ class LinkConfig:
     steer_left_byte: int
     steer_center_byte: int
     steer_right_byte: int
+    motor_start_byte: int
     full_speed_byte: int
     max_speed_pct: float
     max_reverse_pct: float
@@ -46,13 +52,16 @@ class LinkConfig:
         if self.video_transport not in ("tcp", "udp"):
             raise ValueError("link.video_transport must be tcp or udp")
         for name in ("steer_left_byte", "steer_center_byte", "steer_right_byte",
-                     "full_speed_byte"):
+                     "motor_start_byte", "full_speed_byte"):
             value = getattr(self, name)
             if not isinstance(value, int) or not 0 <= value <= 255:
                 raise ValueError(f"link.{name} must be a whole number from 0 to 255")
         low, high = sorted((self.steer_left_byte, self.steer_right_byte))
         if not low < self.steer_center_byte < high:
             raise ValueError("link.steer_center_byte must be between the left and right bytes")
+        start, full = self.motor_start_byte - NO_THROTTLE, self.full_speed_byte - NO_THROTTLE
+        if start * full < 0 or abs(start) >= abs(full):
+            raise ValueError("link.motor_start_byte must be between 128 and full_speed_byte")
         if not 0 <= self.max_speed_pct <= 100:
             raise ValueError("link.max_speed_pct must be between 0 and 100")
         if not 0 <= self.max_reverse_pct <= 100:
@@ -64,15 +73,46 @@ def load_link_config(path: str | Path) -> LinkConfig:
     return build_section(LinkConfig, "link", raw.get("link"))
 
 
-def build_packet(config: LinkConfig, wheel_pct: float, speed_pct: float) -> bytes:
+def throttle_byte(config: LinkConfig, speed_pct: float, extra: int = 0) -> int:
+    """Less than motor_start_byte does not move the car, so already 1% begins there.
+
+    extra moves that beginning up. It never makes the car faster than full_speed_byte.
+    """
+    if speed_pct == 0:
+        return NO_THROTTLE
+    full = config.full_speed_byte - NO_THROTTLE
+    start = config.motor_start_byte - NO_THROTTLE
+    start += math.copysign(min(extra, abs(full - start)), full)
+    power = start + abs(speed_pct) / 100 * (full - start)
+    return round(NO_THROTTLE + (power if speed_pct > 0 else -power))
+
+
+def build_packet(config: LinkConfig, wheel_pct: float, speed_pct: float,
+                 extra: int = 0) -> bytes:
     share = (wheel_pct - WHEEL_STRAIGHT) / WHEEL_STRAIGHT
     end = config.steer_right_byte if share > 0 else config.steer_left_byte
     packet = bytearray(PACKET)
     packet[STEER] = round(config.steer_center_byte + abs(share) * (end - config.steer_center_byte))
-    packet[THROTTLE] = round(NO_THROTTLE
-                             + speed_pct / 100 * (config.full_speed_byte - NO_THROTTLE))
+    packet[THROTTLE] = throttle_byte(config, speed_pct, extra)
     packet[CHECKSUM] = packet[STEER] ^ packet[THROTTLE] ^ packet[EXTRA]
     return bytes(packet)
+
+
+class CarBusyError(RuntimeError):
+    """Another program on this computer is still connected to the car."""
+
+
+@contextmanager
+def only_program() -> Iterator[None]:
+    """Two programs at once fight over the car: the one that waits keeps telling it to stop."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as mark:
+        try:
+            mark.bind(("127.0.0.1", ONLY_PROGRAM_PORT))
+        except OSError:
+            raise CarBusyError("Another program is still connected to the car, and it keeps telling "
+                               "it to stop. Close it: Ctrl+C in its window, or close all the black "
+                               "windows and open one again.") from None
+        yield
 
 
 class CarLink:
@@ -88,6 +128,7 @@ class CarLink:
         self._command = (WHEEL_STRAIGHT, 0.0)
         self._command_s = -math.inf
         self._silent = False
+        self._start = StartPower()
         self._closing = threading.Event()
         self.error: str | None = None
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -108,6 +149,11 @@ class CarLink:
             self._command = wheel, self.limit_speed(speed_pct)
             self._command_s = time.monotonic()
             self._transmit(*self._command)
+
+    def watch(self, time_s: float, frame: np.ndarray) -> None:
+        """Give it every new picture. If the car should drive but stands still, it gets more power."""
+        with self._lock:
+            self._start.see(time_s, frame, self._command[1])
 
     def limit_speed(self, speed_pct: float) -> float:
         """Negative is backward, which has its own limit."""
@@ -145,7 +191,7 @@ class CarLink:
         if self._silent:
             return
         try:
-            self._socket.sendto(build_packet(self._config, wheel, speed),
+            self._socket.sendto(build_packet(self._config, wheel, speed, self._start.extra),
                                 (self._config.ip, self._config.port))
             self.error = None
         except OSError as problem:  # Wi-Fi dropped: keep trying, the window shows the error

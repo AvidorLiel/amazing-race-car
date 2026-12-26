@@ -12,15 +12,36 @@ Charge the car first. If it drops off Wi-Fi, Windows quietly returns to another 
    spins the motor gently and asks what you saw. For each "n" it says which value to change in
    `configs/real.yaml`. The last step goes silent on purpose, to see if the car stops by itself.
    If the motor did not move, `-m tools.car motor` raises the power step by step.
+   If there is no video, the program says which part of the connection is broken.
 2. **On the floor, about half a meter free ahead:** `-m tools.car latency`. Five short pushes,
-   then it prints the value for `command_latency_s` in `configs/sim.yaml`.
+   then it prints the value for `command_latency_s` in `configs/real.yaml`.
 3. **Turning circle:** `-m tools.car drive`. Press A until the wheel is 0, then W until it moves.
    Measure the circle made by the middle of the rear axle. Repeat with D until the wheel is 100.
 4. **By camera:** `-m tools.car drive --race --speed 40`. Check that the road is green and the yellow
-   line runs between the borders, then press G. The motor does not move below about 25%.
+   line runs between the borders, then press G.
 
 Turning circle to steering angle: `angle = atan(2 * 4.0 / diameter_cm)`, in degrees. Put it in
-`max_steer_left_deg` and `max_steer_right_deg` in `configs/sim.yaml`. 20 cm is about 22 degrees.
+`max_steer_left_deg` and `max_steer_right_deg` in the `car` part of `configs/real.yaml`. 20 cm is about
+22 degrees. That part holds what differs between the real car and the simulated one.
+
+## Power and delay
+
+Three things made the first runs slow and late. All were found on 27 December, and the changes were tested
+only against the fake car so far:
+
+- **Not enough power.** Byte 128 is stop, and on the floor these cars start to move only at 142-148. We sent
+  144 at 50%. That probably explains the car that crawled and stopped after a minute, and the one that never
+  started. Now 1% already sends `motor_start_byte` (144). If the picture still does not move, the program adds one step of power every 0.1 s
+  until it does, at most 12 (`src/car/start_power.py`).
+- **Half of the steering.** We sent 64 to 192, but the wheels turn further up to about 32 and 224.
+- **Late video.** FFmpeg decodes with one thread per processor core, and every thread holds back one
+  picture. Measured with a 25 fps test video from an RTSP server on the same computer: 0.17 s with 4 cores,
+  0.33 s with 8 and 0.49 s with 12. Now there is one thread, and it takes 0.05 s. The camera and the Wi-Fi of
+  the car add their own delay, which is not measured on our car yet.
+
+The numbers 142-148 and 32/224 were measured on the same model by
+[mobilcar](https://github.com/Haim-Barby/mobilcar) and [matala-4](https://github.com/Aaronxx2/matala-4),
+two other teams of this course. Only these facts were taken from them, no code.
 
 ## Borders, and getting back on the road
 
@@ -37,8 +58,10 @@ If the car turns too late, raise `turn_early_s` in `configs/race.yaml` by 0.05 a
 ## Keys
 
 SPACE stop, Q or Esc quit, G go (with `--camera`). By hand: A/D steer, C center, W/S
-faster/slower. The video window must be in front and the keyboard in English, or the keys,
-SPACE included, do nothing. By hand, the car keeps its last speed until you change it.
+faster/slower. The video window must be in front, or the keys, SPACE included, do nothing. They also work
+while the keyboard is in Hebrew. By hand, the car keeps its last speed until you change it.
+
+Only one program may drive the car. A second one would keep telling it to stop, so it refuses to start.
 
 ## What stops the car
 

@@ -10,7 +10,7 @@ import numpy as np
 
 from src.car.camera_stream import CameraStream, VideoLostError
 from src.car.link import CarLink
-from src.control.keyboard import apply_key, lower
+from src.control.keyboard import apply_key, english
 from src.control.lane_driver import LaneDriver
 from src.core.types import WHEEL_STRAIGHT
 from src.perception.overlay import draw_lane, draw_obstacles
@@ -45,7 +45,7 @@ class LiveWindow:
         return self.key()
 
     def key(self) -> int:
-        key = cv2.waitKey(1)
+        key = cv2.waitKeyEx(1)
         closed = cv2.getWindowProperty(self._title, cv2.WND_PROP_VISIBLE) < 1
         return ord("q") if closed else key
 
@@ -75,7 +75,7 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
                 if driver is not None and armed:
                     wheel, speed = driver.coast(now_s)
                 link.send(wheel, link.limit_speed(speed))
-                key = lower(window.key())
+                key = english(window.key())
             else:
                 link.stop()
                 if not lost:
@@ -85,12 +85,13 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
                         driver.stand_still(now_s)
                     picture = picture // 2
                     _write(picture, "NO VIDEO - stopped", RED)
-                key = lower(window.show(picture))
+                key = english(window.show(picture))
                 if key not in (*QUIT_KEYS, STOP_KEY):
                     continue  # nothing else works without video
 
         if frame is not None:
             gap_s, seen_s = time_s - seen_s, time_s
+            link.watch(time_s, frame)
             if (armed or resume) and gap_s > CUT_S:
                 cuts.append(gap_s)
             armed = armed or (resume and gap_s < video_timeout_s + resume_s)
@@ -120,7 +121,7 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
                 _write(picture, f"CANNOT REACH THE CAR: {link.error}", RED, line=2)
             recorder.add(time_s, frame, picture, wheel, speed,
                          Telemetry(**{**vars(telemetry), "latency_ms": latency_ms}))
-            key = lower(window.show(picture))
+            key = english(window.show(picture))
 
         if key in QUIT_KEYS:
             return cuts

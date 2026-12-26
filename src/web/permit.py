@@ -9,6 +9,8 @@ import threading
 import time
 from collections.abc import Callable
 
+import numpy as np
+
 from src.car.link import CarLink
 from src.core.types import WHEEL_STRAIGHT
 
@@ -81,6 +83,9 @@ class SafeLink:
             speed = self.limit_speed(speed_pct)
             self._link.send(wheel_pct, speed)
             self.last = wheel_pct, speed
+
+    def watch(self, time_s: float, frame: np.ndarray) -> None:
+        self._link.watch(time_s, frame)
 
     def stop(self) -> None:
         with self._lock:

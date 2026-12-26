@@ -1,6 +1,7 @@
 """Stands in for the real car: receives the same UDP packets and films the simulated sheet."""
 from __future__ import annotations
 
+import math
 import socket
 import time
 
@@ -20,8 +21,10 @@ def decode_packet(config: LinkConfig, data: bytes) -> tuple[float, float] | None
     to_right = (data[STEER] - center) / (config.steer_right_byte - center)
     to_left = (data[STEER] - center) / (config.steer_left_byte - center)
     share = to_right if to_right > 0 else -to_left
-    speed = (data[THROTTLE] - NO_THROTTLE) / (config.full_speed_byte - NO_THROTTLE)
-    return WHEEL_STRAIGHT * (1 + share), 100 * speed
+    power = (data[THROTTLE] - NO_THROTTLE) / (config.full_speed_byte - NO_THROTTLE)
+    start = (config.motor_start_byte - NO_THROTTLE) / (config.full_speed_byte - NO_THROTTLE)
+    speed = max(0.0, (abs(power) - start) / (1 - start))
+    return WHEEL_STRAIGHT * (1 + share), 100 * math.copysign(speed, power)
 
 
 class FakeCar:

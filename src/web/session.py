@@ -4,14 +4,15 @@ from __future__ import annotations
 import threading
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 from src.car.camera_stream import CameraStream, Capture, VideoLostError, open_car_video
-from src.car.link import CarLink, LinkConfig, load_link_config
+from src.car.link import CarLink, LinkConfig, load_link_config, only_program
 from src.car.session import drive
 from src.control.lane_driver import LaneDriver
-from src.core.config import SimConfig, load_config
+from src.core.config import SimConfig, as_real_car, load_config
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.track import load_track
 from src.web.drivers import DRIVER_CONFIG, MODES, RACE_CONFIG, HeldButtons, build_driver
@@ -45,7 +46,8 @@ class Rig:
 def open_rig(source: str) -> Rig:
     config = load_link_config(LINK_CONFIG)
     if source == "car":
-        return Rig(config, load_config(SIM_CONFIG), lambda: open_car_video(config))
+        return Rig(config, as_real_car(load_config(SIM_CONFIG), LINK_CONFIG),
+                   lambda: open_car_video(config))
     config, fake = make_fake(config)
     return Rig(config, fake.sim.config, lambda: fake,
                lambda: fake.sim.ground_truth().progress_cm,
@@ -230,8 +232,9 @@ class CarSession:
     def _run(self, source: str) -> None:
         try:
             rig = self._open_rig(source)
-            with CameraStream(rig.open_capture, rig.config.fps,
-                              rig.config.video_timeout_s) as stream:
+            with only_program() if source == "car" else nullcontext(), \
+                    CameraStream(rig.open_capture, rig.config.fps,
+                                 rig.config.video_timeout_s) as stream:
                 if self._wait_for_video(stream):
                     self._laps = LapClock(rig.lap_cm)
                     while not self._leaving.is_set():
@@ -292,7 +295,7 @@ class CarSession:
             with CarLink(config) as car_link:
                 self._link = link = SafeLink(car_link, self.permit, limit)
                 lines = run_tool(name, link, camera, questions.ask,
-                                 self._runs_root / "car_check.jpg")
+                                 self._runs_root / "car_check.jpg", config)
         except ToolStopped:
             pass
         except VideoLostError:

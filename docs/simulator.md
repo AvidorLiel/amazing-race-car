@@ -11,7 +11,7 @@ If pip reports an SSL certificate error, add `--use-feature=truststore`.
 
 | Command (prefix with `.venv\Scripts\python`) | What it does |
 | --- | --- |
-| `-m tools.drive` | Drive by keyboard: A/D steer, W/S speed, SPACE stop, R restart, Q quit (English keyboard) |
+| `-m tools.drive` | Drive by keyboard: A/D steer, W/S speed, SPACE stop, R restart, Q quit |
 | `-m tools.drive --camera --steer 27` | Watch it drive by camera only, with wheels that turn 27° |
 | `-m tools.drive --camera --steer 27 --scenario scenarios/s08_slalom.json` | The same, with obstacles on the road. Keys 1/2/3 add a tree/barrier/ramp ahead, X removes all |
 | `-m tools.drive --race --speed 80` | Watch the race driver, the one for the real car |

@@ -9,14 +9,25 @@ import cv2
 import numpy as np
 import pytest
 
-from src.car.camera_stream import CameraStream, VideoLostError, set_ffmpeg_option
-from src.car.fake_car import decode_packet
-from src.car.link import CarLink, build_packet, load_link_config
+from src.car import start_power
+from src.car.camera_stream import (CameraStream, VideoLostError, open_car_video,
+                                   set_ffmpeg_option)
+from src.car.fake_car import FakeCar, decode_packet
+from src.car.link import (NO_THROTTLE, CarBusyError, CarLink, build_packet, load_link_config,
+                          only_program, throttle_byte)
 from src.car.session import drive
+from src.car.start_power import StartPower
+from src.control.keyboard import english
 from src.control.lane_driver import LaneDriver, load_driver_config
+from src.core.config import as_real_car, load_config
 from src.recorder.run_recorder import RunRecorder, Telemetry
+from src.sim.simulator import Simulator
+from src.sim.track import load_track
 from tests.conftest import ROOT
-from tools.car import check, connect, find_motor_start, make_fake, measure_latency
+from tools.car import (check, connect, find_motor_start, make_fake, measure_latency,
+                       motor_test_settings, why_no_video)
+
+ONE_BYTE = 4  # % of speed. One step of the motor power is about 6 %
 
 
 @pytest.fixture(scope="module")
@@ -48,31 +59,50 @@ def collect(receiver, config, seconds):
 
 def test_packets_match_the_course_starter_code(config):
     # Produced by build_packet(steering, throttle) in beginner_car_control.py.
-    straight, gentle_forward = (0x80, 0x80), (0x80, 0x8A)
-    for (steer, throttle), command in ((straight, (50, 0)), (gentle_forward, (50, 30)),
-                                       ((0x40, 0x80), (0, 0)), ((0xC0, 0x80), (100, 0))):
+    straight, forward = (0x80, 0x80), (0x80, 0x95)
+    for (steer, throttle), command in ((straight, (50, 0)), (forward, (50, 30)),
+                                       ((0x20, 0x80), (0, 0)), ((0xE0, 0x80), (100, 0))):
         expected = bytearray.fromhex("ca47d5000000000066808080000080 99")
         expected[9], expected[10], expected[14] = steer, throttle, steer ^ throttle ^ 0x80
         assert build_packet(config, *command) == bytes(expected)
 
 
+def test_every_speed_sends_enough_power_to_move(config):
+    """The slowest command on our car was too weak: the car crawled, stopped, or never started."""
+    start, full = config.motor_start_byte, config.full_speed_byte
+    assert throttle_byte(config, 0) == NO_THROTTLE
+    assert [throttle_byte(config, pct) for pct in (1, 50, 100)] == [start, (start + full) / 2, full]
+    assert throttle_byte(config, -1) == 2 * NO_THROTTLE - start
+    # The extra power helps slow speeds and changes nothing at the top.
+    assert [throttle_byte(config, pct, extra=4) for pct in (0, 1, 100)] == [
+        NO_THROTTLE, start + 4, full]
+    assert throttle_byte(config, 1, extra=99) == full
+    assert throttle_byte(config, -1, extra=4) == 2 * NO_THROTTLE - start - 4
+
+
 def test_damaged_packets_are_ignored(config):
     packet = bytearray(build_packet(config, 20, 30))
-    assert decode_packet(config, bytes(packet)) == pytest.approx((20, 30), abs=2)
+    assert decode_packet(config, bytes(packet)) == pytest.approx((20, 30), abs=ONE_BYTE)
     packet[9] ^= 1
     assert decode_packet(config, bytes(packet)) is None
     assert decode_packet(config, b"short") is None
 
 
 def test_swapped_bytes_reverse_the_directions(config):
-    swapped = replace(config, steer_left_byte=192, steer_right_byte=64, full_speed_byte=96)
+    swapped = replace(config, steer_left_byte=192, steer_right_byte=64, motor_start_byte=112,
+                      full_speed_byte=96)
     packet = build_packet(swapped, 0, 100)
     assert (packet[9], packet[10]) == (192, 96)
+    assert throttle_byte(swapped, 1, extra=4) == 108
+    for speed in (-60, 60):
+        assert decode_packet(swapped, build_packet(swapped, 50, speed))[1] == \
+            pytest.approx(speed, abs=ONE_BYTE)
 
 
-@pytest.mark.parametrize("change", [{"steer_center_byte": 64}, {"full_speed_byte": 300},
+@pytest.mark.parametrize("change", [{"steer_center_byte": 20}, {"full_speed_byte": 300},
                                     {"video_transport": "http"}, {"watchdog_s": 0},
-                                    {"max_speed_pct": 120}])
+                                    {"max_speed_pct": 120}, {"motor_start_byte": 170},
+                                    {"motor_start_byte": 120}])
 def test_bad_link_settings_are_rejected(config, change):
     with pytest.raises(ValueError):
         replace(config, **change)
@@ -91,7 +121,7 @@ def test_command_is_repeated_then_the_watchdog_stops_it(config, receiver):
         link.send(80, 30)
         commands = collect(receiver, config, 0.8)
     speeds = [speed for _, speed in commands]
-    assert speeds[0] == pytest.approx(30, abs=2)
+    assert speeds[0] == pytest.approx(30, abs=ONE_BYTE)
     moving = sum(speed > 0 for speed in speeds)
     assert 6 <= moving <= 10
     assert not any(speeds[moving:])
@@ -151,7 +181,119 @@ def test_network_error_is_reported_and_does_not_crash(config):
         assert link.error
 
 
+def test_only_one_program_drives_the_car():
+    with only_program():
+        with pytest.raises(CarBusyError, match="Another program"), only_program():
+            pass
+    with only_program():
+        pass
+
+
+def test_values_measured_on_the_real_car_replace_the_simulated_ones(tmp_path):
+    simulated = load_config(ROOT / "configs/sim.yaml")
+    path = tmp_path / "real.yaml"
+    path.write_text("car: {command_latency_s: 0.3, max_steer_left_deg: 15}")
+    real = as_real_car(simulated, path)
+    assert (real.car.command_latency_s, real.car.max_steer_left_deg) == (0.3, 15)
+    assert real.car.wheelbase_cm == simulated.car.wheelbase_cm
+    path.write_text("car: {speed_of_light: 3}")
+    with pytest.raises(ValueError, match="speed_of_light"):
+        as_real_car(simulated, path)
+    assert as_real_car(simulated, ROOT / "configs/real.yaml").car.command_latency_s > 0.15
+
+
+@pytest.mark.parametrize("keys, letter", [
+    ((ord("g"), ord("G"), 0x5E2, 0xF2, 0xCF2, 0x100000 + ord("g")), "g"),  # ע in three encodings
+    ((ord("w"), ord("'")), "w"), ((0x5E9, 0xF9), "a"), ((ord("/"),), "q"), ((ord(" "),), " ")])
+def test_keys_work_with_a_hebrew_keyboard(keys, letter):
+    assert {chr(english(key)) for key in keys} == {letter}
+    assert english(-1) == -1
+
+
+def test_missing_video_names_the_reason(config, monkeypatch):
+    here = replace(config, ip="127.0.0.1")
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as camera:
+        camera.bind(("127.0.0.1", 0))
+        monkeypatch.setattr("tools.car.CAMERA_PORT", camera.getsockname()[1])
+        assert "does not answer" in why_no_video(here)
+        camera.listen()
+        assert "phone still uses it" in why_no_video(here)
+    monkeypatch.setattr("tools.car.socket.socket.getsockname", lambda _: ("192.168.1.7", 5))
+    assert "not on the car's Wi-Fi (its address is 192.168.1.7)" in why_no_video(config)
+
+
+# Power to start moving
+
+def pictures(count, moving, rng=np.random.default_rng(0)):
+    scene = rng.integers(0, 255, (45, 400), np.uint8).repeat(8, 0).repeat(8, 1)
+    for k in range(count):
+        shift = 8 * k if moving else 0
+        yield np.dstack([scene[:, shift:shift + 640]] * 3)
+
+
+def watch(power, start_s, speed, frames):
+    seen = []
+    for k, frame in enumerate(frames):
+        seen.append(power.see(start_s + k / 25, frame, speed))
+    return seen
+
+
+def test_power_rises_until_the_car_moves():
+    power = StartPower()
+    standing = watch(power, 0, 30, pictures(40, moving=False))
+    assert not any(standing[:15])                # first give it a moment to react
+    assert standing[-1] >= 5
+    assert np.diff(standing).max() == 1
+    moving = watch(power, 1.6, 30, pictures(40, moving=True))
+    assert 0 < moving[-1] < standing[-1]         # what was added while the video was late is taken back
+    assert len(set(moving[10:])) == 1
+
+
+def test_power_does_not_rise_without_a_reason():
+    power = StartPower()
+    assert not any(watch(power, 0, 30, pictures(60, moving=True)))
+    assert not any(watch(power, 3, 0, pictures(60, moving=False)))
+
+
+def test_extra_power_has_a_limit_and_is_forgotten_after_a_rest():
+    power = StartPower()
+    assert watch(power, 0, 30, pictures(100, moving=False))[-1] == start_power.MAX_EXTRA
+    rest = watch(power, 4, 0, pictures(100, moving=False))
+    assert rest[10] == start_power.MAX_EXTRA and rest[-1] == 0
+
+
+def test_a_car_that_needs_more_power_starts_by_itself(config):
+    sim = load_config(ROOT / "configs/sim.yaml")
+    k = sim.camera
+    sim = replace(sim, image=replace(sim.image, noise_std=0.0),
+                  camera=replace(k, width_px=640, height_px=360, fx_px=k.fx_px / 2,
+                                 fy_px=k.fy_px / 2, cx_px=320, cy_px=180))
+    stiff = replace(config, ip="127.0.0.1", port=0, motor_start_byte=152)
+    fake = FakeCar(Simulator(sim, load_track(ROOT / "tracks/pink_1.yaml")), stiff)
+    ours = replace(config, ip="127.0.0.1", port=fake.address[1])
+    with connect(ours, lambda: fake) as (link, stream):
+        for _ in range(60):
+            link.watch(*stream.read(5))
+            link.send(50, 30)
+            if fake.sim.ground_truth().speed_cm_s > 3:
+                break
+        assert fake.sim.ground_truth().speed_cm_s > 3
+
+
 # Video
+
+def test_video_is_opened_without_waiting(config, monkeypatch):
+    opened = []
+    monkeypatch.setattr("src.car.camera_stream.cv2.VideoCapture", lambda *args: opened.append(args))
+    monkeypatch.setattr("src.car.camera_stream.set_ffmpeg_option",
+                        lambda name, value: opened.append((name, value)))
+    open_car_video(config)
+    settings = opened[-1][2]
+    # Each decoding thread keeps one more picture back.
+    assert settings[settings.index(cv2.CAP_PROP_N_THREADS) + 1] == 1
+    options = dict(opened[:-1])["OPENCV_FFMPEG_CAPTURE_OPTIONS"]
+    assert "rtsp_transport;udp" in options and "reorder_queue_size;0" in options
+
 
 class ScriptedCapture:
     def __init__(self, frames, pause_s=0.0):
@@ -348,7 +490,7 @@ def test_check_lists_only_what_failed(rig, tmp_path):
     link_config, fake, _ = rig
     answers = iter(["", "y", "n", "y", "?", "f", "n"])
     with connect(link_config, lambda: fake) as (link, stream):
-        problems = check(link, stream, lambda _: next(answers), tmp_path / "check.jpg")
+        problems = check(link, stream, lambda _: next(answers), tmp_path / "check.jpg", link_config)
     assert len(problems) == 2
     assert "steer_left_byte" in problems[0] and "Wi-Fi" in problems[1]
     assert (tmp_path / "check.jpg").exists()
@@ -358,7 +500,7 @@ def test_check_does_not_trust_steps_after_the_motor_failed(rig, tmp_path):
     link_config, fake, _ = rig
     answers = iter(["", "y", "y", "y", "n"])
     with connect(link_config, lambda: fake) as (link, stream):
-        problems = check(link, stream, lambda _: next(answers), tmp_path / "check.jpg")
+        problems = check(link, stream, lambda _: next(answers), tmp_path / "check.jpg", link_config)
     assert len(problems) == 2
     assert "Charge" in problems[0] and "not checked" in problems[1]
 
@@ -377,17 +519,19 @@ def test_check_reports_a_lost_connection_instead_of_asking(rig, tmp_path, monkey
 
     fake.read = read
     with connect(link_config, lambda: fake) as (link, stream):
-        problems = check(link, stream, ask, tmp_path / "check.jpg")
+        problems = check(link, stream, ask, tmp_path / "check.jpg", link_config)
     assert len(questions) == 2
     assert len(problems) == 1 and "lost during the 'right' step" in problems[0]
 
 
 @pytest.mark.parametrize("answers, expected", [
-    (["", "n", "f"], "full_speed_byte: 195"), (["", "b"], "full_speed_byte: 95"),
+    (["", "n", "f"], "from power 144. Nothing to change"),
+    (["", "n", "n", "f"], "motor_start_byte: 152 and full_speed_byte: 168"),
+    (["", "b"], "motor_start_byte: 112 and full_speed_byte: 96"),
     (["", *"nnnnnnnn"], "never moved")])
 def test_motor_power_rises_until_it_moves(rig, answers, expected):
     link_config, fake, _ = rig
-    link_config = replace(link_config, full_speed_byte=192, max_speed_pct=100)
+    link_config = motor_test_settings(link_config)
     replies = iter(answers)
     with connect(link_config, lambda: fake) as (link, stream):
         stream.read(10)

@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import threading
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 from statistics import median
 
@@ -14,7 +13,7 @@ from src.car.link import LinkConfig
 from src.web import hebrew
 from src.web.permit import DrivePermit, SafeLink
 from src.web.video import Snapshot, VideoFeed
-from tools.car import MOTOR_TOP_BYTE, check, find_motor_start, measure_latency
+from tools.car import check, find_motor_start, measure_latency, motor_test_settings
 
 TOOLS = ("check", "motor", "latency")
 SLICE_S = 0.1
@@ -79,15 +78,15 @@ class Questions:
 def link_settings(name: str, config: LinkConfig, limit_pct: float) -> tuple[LinkConfig, float]:
     """The motor test looks for the power that moves the car, so it needs a wider range."""
     if name == "motor":
-        return replace(config, full_speed_byte=MOTOR_TOP_BYTE, max_speed_pct=100.0), 100.0
+        return motor_test_settings(config), 100.0
     return config, limit_pct if name == "latency" else config.max_speed_pct
 
 
 def run_tool(name: str, link: SafeLink, stream: ToolStream, ask: Callable[[str], str],
-             picture: Path) -> list[str]:
+             picture: Path, config: LinkConfig) -> list[str]:
     """The result, in Hebrew. Suggested values are only shown, never written to a file."""
     if name == "check":
-        lines = check(link, stream, ask, picture) or ["Everything works"]
+        lines = check(link, stream, ask, picture, config) or ["Everything works"]
     elif name == "motor":
         lines = [find_motor_start(link, stream, ask)]
     else:

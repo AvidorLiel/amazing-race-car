@@ -10,10 +10,11 @@ from __future__ import annotations
 import argparse
 import time
 from collections.abc import Callable
+from contextlib import nullcontext
 from dataclasses import dataclass, replace
 
 from src.car.camera_stream import CameraStream, VideoLostError, open_car_video
-from src.car.link import CarLink, load_link_config
+from src.car.link import CarBusyError, CarLink, load_link_config, only_program
 from src.core.types import WHEEL_STRAIGHT
 from tools.car import FIRST_FRAME_S, LINK_CONFIG, make_fake
 
@@ -82,7 +83,8 @@ def main() -> None:
         if args.fake:
             config, fake = make_fake(config)
         open_capture = (lambda: fake) if args.fake else (lambda: open_car_video(config))
-        with CameraStream(open_capture, config.fps, config.video_timeout_s) as stream, \
+        with nullcontext() if args.fake else only_program(), \
+                CameraStream(open_capture, config.fps, config.video_timeout_s) as stream, \
                 CarLink(config) as link:
             try:
                 stream.read(FIRST_FRAME_S)
@@ -98,4 +100,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except CarBusyError as problem:
+        raise SystemExit(problem) from None

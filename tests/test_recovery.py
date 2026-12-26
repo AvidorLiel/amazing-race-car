@@ -57,7 +57,7 @@ def make(kind, config, rules=None):
 
 def test_backward_reaches_the_car_and_has_its_own_limit(link_config):
     assert decode_packet(link_config, build_packet(link_config, 50, -30))[1] == \
-        pytest.approx(-30, abs=2)
+        pytest.approx(-30, abs=4)
     with CarLink(replace(link_config, ip="127.0.0.1", port=9, max_reverse_pct=20)) as link:
         assert link.limit_speed(-80) == -20
         assert link.limit_speed(200) == link_config.max_speed_pct
