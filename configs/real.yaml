@@ -4,7 +4,7 @@ link:
   ip: 172.16.11.1
   port: 23458
   video_url: rtsp://172.16.11.1/live/ch00_1
-  video_transport: tcp       # tcp or udp. [GUESS] try udp if the picture lags
+  video_transport: udp       # tcp or udp. udp was better on our car (tools.video_check, 26 Dec)
   fps: 25.0                  # [measured] media/original*.mp4
   send_hz: 25.0              # commands are repeated, so one lost packet does not matter
   watchdog_s: 0.15           # stop if our own program goes quiet this long. The stop leaves
