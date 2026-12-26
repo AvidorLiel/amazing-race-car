@@ -16,8 +16,8 @@ Charge the car first. If it drops off Wi-Fi, Windows quietly returns to another 
    then it prints the value for `command_latency_s` in `configs/sim.yaml`.
 3. **Turning circle:** `-m tools.car drive`. Press A until the wheel is 0, then W until it moves.
    Measure the circle made by the middle of the rear axle. Repeat with D until the wheel is 100.
-4. **By camera:** `-m tools.car drive --camera --speed 20`. Check that the yellow line sits on the
-   dashes, then press G.
+4. **By camera:** `-m tools.car drive --race --speed 40`. Check that the road is green and the yellow
+   line runs between the borders, then press G. The motor does not move below about 25%.
 
 Turning circle to steering angle: `angle = atan(2 * 4.0 / diameter_cm)`, in degrees. Put it in
 `max_steer_left_deg` and `max_steer_right_deg` in `configs/sim.yaml`. 20 cm is about 22 degrees.

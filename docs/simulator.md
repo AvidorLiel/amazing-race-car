@@ -14,6 +14,10 @@ If pip reports an SSL certificate error, add `--use-feature=truststore`.
 | `-m tools.drive` | Drive by keyboard: A/D steer, W/S speed, SPACE stop, R restart, Q quit (English keyboard) |
 | `-m tools.drive --camera --steer 27` | Watch it drive by camera only, with wheels that turn 27° |
 | `-m tools.drive --camera --steer 27 --scenario scenarios/s08_slalom.json` | The same, with obstacles on the road. Keys 1/2/3 add a tree/barrier/ramp ahead, X removes all |
+| `-m tools.drive --race --speed 80` | Watch the race driver, the one for the real car |
+| `-m tools.sim_race --speed 80` | One minute of racing: prints laps and lane exits, saves videos and CSV in `runs/` |
+| `-m tools.race_benchmark` | Laps and lane exits of the drivers on several sheets |
+| `-m tools.overlay video.mp4` | Draw the road, yellow middle, wheel % and speed % on a real video, with CSV |
 | `-m tools.benchmark` | Laps, collisions and lane exits on the 10 scenarios (several minutes) |
 | `-m tools.replay "media/original (3).mp4"` | Run lane detection on a real video, saved in `runs/replay/` |
 | `-m tools.drive --auto` | Watch a driver that knows the true line (testing only) |
@@ -63,11 +67,9 @@ The real car does not use obstacle avoidance yet.
 
 ## Turning circle
 
-On `pink_1`, the cheating driver stays in the 12 cm lane at 30% speed only with a full-lock
-circle of 20 cm or less; at 21 cm it already leaves the lane. The circles we have, from another
-team, are about 31 cm (left) and 26 cm (right). A driver that swings wider before each bend may
-do somewhat better. Measure our own car first. If the circle really is that wide, it will need
-to reverse in the U-turns, which the SRS currently leaves out of scope.
+`configs/sim.yaml` assumes a healthy car with a full-lock circle of 20 cm. Measure the car that races and
+write its own angle there. On `pink_1` the race driver stays in the lane up to about 20 cm. What happens
+with wider circles is in [benchmark/race.md](benchmark/race.md#what-the-results-depend-on).
 
 ## Not included yet
 

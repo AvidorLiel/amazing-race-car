@@ -1,0 +1,43 @@
+# The control loop
+
+Runs 25 times a second, once for each picture. The simulator, the real car and the phone page all use
+the same driver. It gets a picture and a time, and gives back wheel % and speed %.
+
+| Step | Question | File |
+| --- | --- | --- |
+| 1 | What does the floor look like from above? | `src/perception/bev.py` |
+| 2 | Where is the road? | `src/perception/road.py` |
+| 3 | Is that our road, or the lane next to it? | `src/control/race_driver.py`, `_believable` |
+| 4 | Which line should the car drive? | `src/control/race_driver.py`, `find_line` |
+| 5 | How fast? | `src/planning/speed_profile.py` |
+| 6 | How much to turn the wheel? | `src/control/pure_pursuit.py` |
+| 7 | Did we leave the road? | `src/control/recovery.py` |
+| 8 | Send it | `src/car/link.py` |
+
+**1. From above.** We know how high the camera is and where it looks, so each floor pixel has a place in cm.
+Only the part up to about 27 cm ahead is used. Farther away, thin lines are not clear.
+
+**2. The road.** Dark thin marks are "ink". Long ink is a border, short ink is a dash. From the car, a path
+walks forward along the places that are half a lane from a border. It may not cross a border. If the path has no
+dashes but there are dashes on the other side of the border, the path along the dashes wins.
+
+**3. Memory.** The car remembers the road it saw a moment ago, and moves it as the car moves. A road that
+suddenly appears more than 3 cm away is the neighbor lane, and is ignored.
+
+**4. The line.** A car cannot turn as sharply as it likes. So from where it is, we try nine wheel positions,
+then nine more from each of those, and so on, and keep the best 300 each time. A line is bad if a corner of the
+car crosses a border. This is why it swings out before a tight bend, like a bus.
+
+**5. Speed.** Each point ahead gets a limit: the sharper the bend, the slower. Then we go backward from
+the far end and lower the speeds, so that there is time to brake. The end of what we see counts as a stop, so the
+car never drives faster than it can see.
+
+**6. The wheel (pure pursuit).** Pick the point of the line 6.5 cm away, and turn the wheels to the circle that
+passes through it: `angle = atan(2 * wheelbase * sin(a) / distance)`, where `a` is the direction to the point.
+Commands take time to arrive, so we aim from where the car *will be*, not from where the picture was taken.
+
+**7. Recovery.** Off the road, or blind for 0.12 s: stop, back up 4 to 14 cm while turning the nose along
+the road, and drive on slowly. After 3 tries in a row it stands still.
+
+**8. Safety.** The link sends every command several times and limits the speed. No new picture for 0.3 s,
+or a program that hangs for 0.2 s, means stop.

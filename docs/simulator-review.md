@@ -1,0 +1,33 @@
+# Short review: which simulator?
+
+We need a small car seen through a camera 3 cm above the floor, on a sheet that we draw. The driver
+must run the same way on it and on the car. It has to install easily on a student's laptop.
+
+| Simulator | What it is | Good for us | Problem for us |
+| --- | --- | --- | --- |
+| [Donkey Car](https://docs.donkeycar.com/guide/deep_learning/simulator/) | Unity simulator with a Python (Gym) wrapper, for small camera cars | Closest in spirit: small car, camera, lane | A new track or camera means changing the Unity project |
+| [Gym-Duckietown](https://www.github.com/duckietown/gym-duckietown) | Python and OpenGL, began as a lane-following simulator | Fish-eye lens, random light and textures | Its own robot and road tiles, not a car that steers like ours or our sheet |
+| [F1TENTH](https://github.com/f1tenth/f1tenth_simulator) | 2D race simulator, steering like a bicycle | Same motion model as ours, made for racing | Built around a laser scanner, not a camera |
+| [CARLA](https://carla-ue5.readthedocs.io/en/latest/start_quickstart/) | Full-size city traffic on the Unreal engine | Very realistic | The current version asks for a graphics card with 16 GB and 130 GB of disk |
+| **Our own** | Python, NumPy and OpenCV, in `src/sim` | Exactly our sheet, car and camera; no extra install | We must write it, and prove that it is close to reality |
+
+**Choice: our own.** The world is flat: one sheet of paper. So a picture from the car is just a
+perspective view of a drawing, which OpenCV makes with one function. No 3D engine is needed.
+
+What we took from the others: the bicycle model (F1TENTH), and random tracks, noise and blur (Duckietown).
+
+## How close is it to the real car?
+
+| Part | Real | Simulator |
+| --- | --- | --- |
+| Track | `pink_1`, 70 x 100 cm | the same shape, measured from a photo; also random sheets |
+| Camera | 1280 x 720, 25 pictures a second, 3.1 cm high | the same; lens angle estimated from recordings |
+| Size, axles | 6.8 x 3.2 cm, 4.0 cm | the same |
+| Top speed | 47 to 83 cm/s, by mode | 47 cm/s |
+| Turning circle | our first car: 31 left, 44.5 right (we suspect a fault) | **assumed** 20 cm |
+| Delay, acceleration | not measured yet | **guessed** |
+
+**What real videos taught us.** Our road finder was nearly perfect in the simulator, but on real videos
+it found the road in only 63% to 80% of the pictures, and sometimes on the wrong side of a border. Real cars
+drive off the middle, so often only one border is in view, and real dashes are short and thick. After fixing
+that, it is 88% to 100%. A simulator is good for testing driving, but does not replace real pictures.
