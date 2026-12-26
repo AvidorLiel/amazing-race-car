@@ -2,6 +2,7 @@
 
     python -m tools.drive                  drive by hand
     python -m tools.drive --camera         watch it drive by camera only
+    python -m tools.drive --race --speed 80   watch the race driver, the one for the real car
     python -m tools.drive --auto           watch the cheating driver (knows the true line)
     python -m tools.drive --variation 5    another random sheet
     python -m tools.drive --auto --record runs/demo.mp4 --seconds 20
@@ -31,9 +32,11 @@ from src.core.types import WHEEL_STRAIGHT
 from src.editor.obstacle_factory import create_obstacle
 from src.editor.scenario import load_scenario
 from src.perception.overlay import draw_lane, draw_obstacles
+from src.perception.road_overlay import draw_road
 from src.sim.oracle import OracleDriver
 from src.sim.simulator import PlacementError, Simulator
 from src.sim.track import Track, load_track, random_variation
+from src.web.drivers import HeldButtons, build_driver
 
 WINDOW = "SketchDrive simulator"
 # (time, frame) -> (wheel %, speed %, frame to show)
@@ -66,6 +69,14 @@ def camera_driver(driver: LaneDriver) -> Driver:
         shown = draw_lane(frame, driver.estimate, driver.view(frame))
         draw_obstacles(shown, driver.obstacles, driver.behavior)
         return wheel, speed, shown
+    return decide
+
+
+def race_driver(driver: LaneDriver) -> Driver:
+    def decide(time_s: float, frame: np.ndarray) -> tuple[float, float, np.ndarray]:
+        wheel, speed = driver.decide(time_s, frame)
+        return wheel, speed, draw_lane(draw_road(frame, driver.road, driver.view(frame)),
+                                       driver.estimate, driver.view(frame))
     return decide
 
 
@@ -145,6 +156,7 @@ def main() -> None:
     parser.add_argument("--reverse", action="store_true", help="drive the lap the other way")
     who = parser.add_mutually_exclusive_group()
     who.add_argument("--camera", action="store_true", help="drive by camera only")
+    who.add_argument("--race", action="store_true", help="drive by camera, as fast as it can")
     who.add_argument("--auto", action="store_true", help="watch the cheating driver")
     parser.add_argument("--steer", type=float,
                         help="pretend the wheels turn this many degrees to each side")
@@ -157,8 +169,8 @@ def main() -> None:
         parser.error("--speed must be between 0 and 100")
     if args.steer is not None and not 0 < args.steer < 80:
         parser.error("--steer must be between 0 and 80 degrees")
-    if args.record and not (args.auto or args.camera):
-        parser.error("--record needs --camera or --auto")
+    if args.record and not (args.auto or args.camera or args.race):
+        parser.error("--record needs --camera, --race or --auto")
 
     config, track = load_config(args.config), load_track(args.track)
     if args.variation is not None:
@@ -174,6 +186,8 @@ def main() -> None:
     settings = with_speed(load_driver_config("configs/driver.yaml"), args.speed, config.car)
 
     def make_driver() -> Driver:
+        if args.race:
+            return race_driver(build_driver("race", config, args.speed, HeldButtons()))
         if args.camera:
             return camera_driver(LaneDriver(settings, config.car, config.camera,
                                             load_obstacle_settings("configs/driver.yaml")))
@@ -182,7 +196,7 @@ def main() -> None:
     if args.record:
         record(sim, make_driver(), args.record, args.seconds)
     else:
-        play(sim, track, make_driver if args.camera or args.auto else None)
+        play(sim, track, make_driver if args.camera or args.race or args.auto else None)
 
 
 if __name__ == "__main__":

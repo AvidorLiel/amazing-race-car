@@ -18,7 +18,7 @@ race:
   smooth_cm: 4.0             # [estimated] the path is averaged over this length, so uneven
                              # dashes do not look like bends
   # Choosing the line inside the lane (src/control/race_driver.py)
-  lookahead_cm: 8.0          # [estimated] the car steers toward the point of its line this far away
+  lookahead_cm: 6.5          # [estimated] the car steers toward the point of its line this far away
   turn_early_s: 0.0          # [estimated] extra time to aim ahead, on top of command_latency_s.
                              # If the real car turns into bends too late, raise it by 0.03 at a
                              # time. If it cuts the inside of bends, lower it

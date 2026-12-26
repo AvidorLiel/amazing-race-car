@@ -34,13 +34,16 @@ class RunRecorder:
 
     If the disk cannot keep up, whole frames are dropped (videos and tables together)
     and `dropped` counts them. Every file has one row or picture per saved frame.
+    wait: never drop, but wait for the disk. Only for tools that do not drive a real car.
     """
 
-    def __init__(self, folder: Path, fps: float, config_files: tuple[str, ...] = ()) -> None:
+    def __init__(self, folder: Path, fps: float, config_files: tuple[str, ...] = (),
+                 wait: bool = False) -> None:
         folder.mkdir(parents=True)
         for file in config_files:
             shutil.copy(file, folder)
         self.folder, self._fps = folder, fps
+        self._wait = wait
         self.dropped = 0
         self.error: str | None = None
         self._start_s: float | None = None
@@ -61,7 +64,7 @@ class RunRecorder:
             self._start_s = time_s
         job = (time_s - self._start_s, self._count, frame, shown, wheel, speed, telemetry)
         try:
-            self._jobs.put_nowait(job)
+            self._jobs.put(job, block=self._wait)
             self._count += 1
         except queue.Full:
             self.dropped += 1

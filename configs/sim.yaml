@@ -6,9 +6,11 @@ car:
   length_cm: 6.8               # [measured]
   width_cm: 3.2                # [measured]
   wheelbase_cm: 4.0            # [measured]
-  # Full-lock circles of about 31 cm left and 26 cm right, reported by another team.
-  max_steer_left_deg: 14.5     # [estimated] measure on our own car
-  max_steer_right_deg: 17.1    # [estimated] measure on our own car
+  # A healthy car is assumed to turn in a circle of 20 cm (radius 10): atan(8 / 20) = 21.8 degrees.
+  # Measured so far: 31 cm left and 44.5 cm right on our first car, which looks faulty, and about
+  # 31 left and 26 right by another team. Replace both numbers for the car that races.
+  max_steer_left_deg: 21.8     # [ASSUMED] circle of 20 cm
+  max_steer_right_deg: 21.8    # [ASSUMED] circle of 20 cm
   steer_trim_deg: 0.0          # [GUESS] measure drift with the wheel straight
   max_speed_cm_s: 47.0         # [estimated] slowest mode; the fastest reaches about 83
   min_moving_speed_pct: 10.0   # [GUESS]

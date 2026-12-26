@@ -11,9 +11,13 @@ from src.sim.car import CarModel
 from tools.measure_sim import cruise_speed_cm_s, stopping_distance_cm, turning_diameter_cm
 
 
-def test_full_lock_circle_matches_the_measured_one(config):
-    assert turning_diameter_cm(config.car, 0) == pytest.approx(31, rel=0.01)
-    assert turning_diameter_cm(config.car, 100) == pytest.approx(26, rel=0.01)
+def test_steering_angle_gives_the_circle_of_the_formula(config):
+    """angle = atan(2 * wheelbase / circle), the rule for turning a measurement into a setting."""
+    for circle_cm in (20, 26, 31):
+        angle = math.degrees(math.atan(2 * config.car.wheelbase_cm / circle_cm))
+        car = replace(config.car, max_steer_left_deg=angle, max_steer_right_deg=angle)
+        assert turning_diameter_cm(car, 0) == pytest.approx(circle_cm, rel=0.01)
+        assert turning_diameter_cm(car, 100) == pytest.approx(circle_cm, rel=0.01)
 
 
 def test_cruise_speed_follows_command(config):

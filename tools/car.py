@@ -43,7 +43,6 @@ SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG = ("configs/sim.yaml", "configs/real.yaml
 FIRST_FRAME_S = 15.0
 PULSE_S, REST_S, PULSES = 0.3, 1.5, 5
 MIN_MOTION = 0.05  # gray levels above the normal flicker of a still picture
-FAKE_STEER_DEG = 27.0
 
 
 @dataclass(frozen=True)
@@ -229,9 +228,8 @@ def make_fake(config: LinkConfig) -> tuple[LinkConfig, FakeCar]:
     k = sim.camera
     camera = replace(k, width_px=k.width_px // 2, height_px=k.height_px // 2, fx_px=k.fx_px / 2,
                      fy_px=k.fy_px / 2, cx_px=k.cx_px / 2, cy_px=k.cy_px / 2)
-    car = replace(sim.car, max_steer_left_deg=FAKE_STEER_DEG, max_steer_right_deg=FAKE_STEER_DEG)
     local = replace(config, ip="127.0.0.1", port=0)
-    fake = FakeCar(Simulator(replace(sim, camera=camera, car=car),
+    fake = FakeCar(Simulator(replace(sim, camera=camera),
                              load_track("tracks/pink_1.yaml")), local)
     return replace(local, port=fake.address[1]), fake
 

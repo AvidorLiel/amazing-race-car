@@ -1,4 +1,4 @@
-"""Compare the lane driver and the race driver on laps without obstacles.
+"""Compare the drivers on laps without obstacles.
 
     python -m tools.race_benchmark                                 20 cm circle, 3 speeds
     python -m tools.race_benchmark --circle 26 --speeds 30,40
@@ -21,13 +21,14 @@ import cv2
 
 from src.control.lane_driver import LaneDriver, load_driver_config, with_speed
 from src.control.race_driver import RaceDriver
+from src.control.recovery import SafeRaceDriver, load_recovery_config
 from src.core.config import CarConfig, SimConfig, load_config
 from src.planning.speed_profile import RaceConfig, load_race_config
 from src.sim.simulator import Simulator
 from src.sim.track import Track, load_track, random_variation
 
 WORKERS = 2
-DRIVERS = ("lane", "race")
+DRIVERS = ("lane", "race", "safe")  # safe: race, and back up after leaving the road
 BAD_DASHES = {"dash_length_cm": (0.5, 7.0), "dash_gap_cm": (1.0, 15.0)}
 TRACKS = ("pink_1", "reversed", "var1", "var2", "var3")
 # How the simulated car differs from what the driver believes about it.
@@ -125,8 +126,11 @@ def run(job: Job, race: RaceConfig | None = None) -> Score:
     if job.driver == "lane":
         driver = LaneDriver(settings, believed.car, believed.camera)
     else:
-        driver = RaceDriver(settings, believed.car, believed.camera,
-                            race or load_race_config("configs/race.yaml"))
+        race = race or load_race_config("configs/race.yaml")
+        driver = RaceDriver(settings, believed.car, believed.camera, race) \
+            if job.driver == "race" else \
+            SafeRaceDriver(settings, believed.car, believed.camera, race,
+                           recovery=load_recovery_config("configs/recovery.yaml"))
     truth = replace(believed, car=true_car(believed.car, job.wrong))
     return score(truth, find_track(job.track), driver, job.seconds)
 
@@ -162,7 +166,7 @@ def main() -> None:
     parser.add_argument("--top", type=float, default=47.0, help="cm/s at 100%%: 47 to 83")
     parser.add_argument("--tracks", default=",".join(TRACKS),
                         help="also var4, var5, ... A + at the end: badly drawn dashes")
-    parser.add_argument("--drivers", default=",".join(DRIVERS))
+    parser.add_argument("--drivers", default="lane,safe", help="lane, race, safe")
     parser.add_argument("--wrong", action="store_true", help="cars that are not as believed")
     args = parser.parse_args()
     left = args.circle_left or args.circle

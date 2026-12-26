@@ -1,0 +1,92 @@
+"""One recorded race in the simulator, with the same driver and files as on the real car.
+
+    python -m tools.sim_race                       60 s on pink_1
+    python -m tools.sim_race --reverse --speed 60
+    python -m tools.sim_race --circle 26           a car that turns in a 26 cm circle
+
+Makes runs/<time>/ with raw.mp4, overlay.mp4, commands.csv and telemetry.csv, and prints the
+laps. The driver sees only the camera. The true position is used only to count.
+"""
+from __future__ import annotations
+
+import argparse
+import math
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from src.car.session import describe
+from src.core.config import SimConfig, load_config
+from src.perception.overlay import draw_race
+from src.recorder.run_recorder import RunRecorder, new_run_folder
+from src.sim.simulator import Simulator
+from src.sim.track import Track, load_track, random_variation
+from src.web.drivers import HeldButtons, build_driver
+
+
+@dataclass(frozen=True)
+class Race:
+    laps: float
+    lap_times: tuple[float, ...]
+    lane_exits: int
+    backed_up: int
+
+
+def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
+         folder: Path | None = None) -> Race:
+    sim = Simulator(config, track)
+    driver = build_driver("race", config, speed_pct, HeldButtons())
+    recorder = RunRecorder(folder, sim.fps(), wait=True) if folder else None
+    lap_times: list[float] = []
+    lap_start, exits, backed_up, was_out, was_back = 0.0, 0, 0, False, False
+    try:
+        for _ in range(round(seconds * sim.fps())):
+            time_s, frame = sim.read()
+            wheel, speed = driver.decide(time_s, frame)
+            sim.send(wheel, speed)
+            if recorder:
+                recorder.add(time_s, frame, draw_race(frame, driver, wheel, speed), wheel, speed,
+                             describe(driver, frame, armed=True))
+            state = sim.ground_truth()
+            exits += state.lane_exit and not was_out
+            backed_up += speed < 0 and not was_back
+            was_out, was_back = state.lane_exit, speed < 0
+            if state.laps > len(lap_times):
+                lap_times.append(time_s - lap_start)
+                lap_start = time_s
+    finally:
+        if recorder:
+            recorder.close()
+    if recorder and recorder.error:
+        raise OSError(recorder.error)
+    return Race(state.progress_cm / track.length_cm, tuple(lap_times), exits, backed_up)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__,
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--speed", type=float, default=80.0, help="speed limit in %%")
+    parser.add_argument("--seconds", type=float, default=60.0)
+    parser.add_argument("--reverse", action="store_true", help="drive the lap the other way")
+    parser.add_argument("--variation", type=int, help="seed of a random sheet")
+    parser.add_argument("--circle", type=float, help="turning circle in cm, instead of sim.yaml")
+    args = parser.parse_args()
+    config, track = load_config("configs/sim.yaml"), load_track("tracks/pink_1.yaml")
+    if args.circle:
+        angle = math.degrees(math.atan(2 * config.car.wheelbase_cm / args.circle))
+        config = replace(config, car=replace(config.car, max_steer_left_deg=angle,
+                                             max_steer_right_deg=angle))
+    if args.variation is not None:
+        track = random_variation(track, args.variation)
+    if args.reverse:
+        track = track.reversed()
+    folder = new_run_folder()
+    result = race(config, track, args.speed, args.seconds, folder)
+    print(f"laps in {args.seconds:.0f} s   {result.laps:.2f}")
+    print("lap times      " + ", ".join(f"{t:.1f}" for t in result.lap_times) + " s")
+    print(f"lane exits     {result.lane_exits}")
+    print(f"backed up      {result.backed_up} times")
+    print(f"saved {folder}")
+
+
+if __name__ == "__main__":
+    main()
