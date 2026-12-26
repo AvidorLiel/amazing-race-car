@@ -26,7 +26,7 @@ import numpy as np
 from src.core.config import CameraConfig
 from src.core.road import Road
 from src.perception.bev import FAR_CM, HALF_WIDTH_CM, PX_PER_CM, BirdsEyeView
-from src.perception.lane import MAX_LINE_WIDTH_CM, MIN_CONTRAST, Dash, _chain, _split
+from src.perception.lane import MAX_LINE_WIDTH_CM, Dash, _chain, _split, marker_ink
 
 ROW_SPACING_CM = 0.45          # farther away one camera row covers more floor than this
 BORDER_PX = 6
@@ -201,8 +201,8 @@ def _black_ink(flat: np.ndarray, visible: np.ndarray) -> np.ndarray:
     gray = cv2.cvtColor(flat, cv2.COLOR_BGR2GRAY)
     size = round(MAX_LINE_WIDTH_CM * PX_PER_CM) | 1
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
-    dark = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel) > MIN_CONTRAST
-    return (dark & visible).astype(np.uint8)
+    contrast = cv2.morphologyEx(gray, cv2.MORPH_BLACKHAT, kernel)
+    return marker_ink(contrast, visible).astype(np.uint8)
 
 
 def _drop_long_dashes(walls: np.ndarray, half_cm: float) -> np.ndarray:

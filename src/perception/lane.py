@@ -12,6 +12,9 @@ from src.perception.bev import PX_PER_CM, BirdsEyeView
 
 MAX_LINE_WIDTH_CM = 1.3
 MIN_CONTRAST = 18
+MARKER_SHARE = 0.35            # a mark weaker than this next to a stronger one is pencil
+PENCIL_REACH_CM = 1.5
+MARKER_EDGE_PX = 3
 DASH_LENGTH_CM = (0.9, 5.5)
 MAX_DASH_WIDTH_CM = 1.5
 MIN_ELONGATION = 1.3
@@ -112,10 +115,25 @@ def _line_mask(flat: np.ndarray, visible: np.ndarray) -> tuple[np.ndarray, bool]
     gray = cv2.cvtColor(flat, cv2.COLOR_BGR2GRAY)
     size = round(MAX_LINE_WIDTH_CM * PX_PER_CM) | 1
     kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (size, size))
-    masks = [((cv2.morphologyEx(gray, operation, kernel) > MIN_CONTRAST) & visible)
+    masks = [marker_ink(cv2.morphologyEx(gray, operation, kernel), visible)
              for operation in (cv2.MORPH_BLACKHAT, cv2.MORPH_TOPHAT)]
     dark = bool(masks[0].sum() >= masks[1].sum())
     return masks[0 if dark else 1].astype(np.uint8), dark
+
+
+def marker_ink(contrast: np.ndarray, visible: np.ndarray) -> np.ndarray:
+    """All marks, except weak ones right next to a much stronger one.
+
+    Under the marker there is often a pencil sketch. If it counts too, it glues the dashes together
+    into something that looks like a border. A weak mark that stands alone stays: it can be a real
+    line that is far away or badly lit.
+    """
+    ink = (contrast > MIN_CONTRAST) & visible
+    size = round(2 * PENCIL_REACH_CM * PX_PER_CM) | 1
+    strongest = cv2.dilate(np.where(ink, contrast, 0).astype(np.uint8), np.ones((size, size), np.uint8))
+    marker = ink & (contrast > MARKER_SHARE * strongest)
+    around = cv2.dilate(marker.astype(np.uint8), np.ones((MARKER_EDGE_PX, MARKER_EDGE_PX), np.uint8))
+    return ink & (around > 0)        # the whole mark with its soft edges, not only the middle
 
 
 def _split(ink: np.ndarray) -> tuple[list[Dash], np.ndarray]:
