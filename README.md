@@ -1,4 +1,3 @@
-;ljs;lj;lk;l
-
+# The Amazing Race
 
 **Start here:** [docs/handoff.md](docs/handoff.md) (status and next steps), [docs/simulator.md](docs/simulator.md) (setup).
