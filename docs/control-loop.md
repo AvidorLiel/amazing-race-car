@@ -24,6 +24,14 @@ dashes but there are dashes on the other side of the border, the path along the 
 **3. Memory.** The car remembers the road it saw a moment ago, and moves it as the car moves. A road that
 suddenly appears more than 3 cm away is the neighbor lane, and is ignored.
 
+**Learning the track** (`src/planning/lap_memory.py`). In the first lap the car writes down how much the road bends
+at each centimeter. When the last stretch bends like one from a full turn (360 degrees) earlier, a lap was closed. From
+then on, the road after the end of the picture is what was there one lap ago. It is matched again with every
+picture, and forgotten if it stops fitting.
+
+**Its own speed** (`src/perception/speedometer.py`). Between two pictures a dash comes nearer by as much as the car
+drove. This corrects `max_speed_cm_s`, so a car that is faster than its settings still brakes in time.
+
 **4. The line.** A car cannot turn as sharply as it likes. So from where it is, we try nine wheel positions,
 then nine more from each of those, and so on, and keep the best 300 each time. A line is bad if a corner of the
 car crosses a border. This is why it swings out before a tight bend, like a bus.
@@ -39,5 +47,6 @@ Commands take time to arrive, so we aim from where the car *will be*, not from w
 **7. Recovery.** Off the road, or blind for 0.12 s: stop, back up 4 to 14 cm while turning the nose along
 the road, and drive on slowly. After 3 tries in a row it stands still.
 
-**8. Safety.** The link sends every command several times and limits the speed. No new picture for 0.3 s,
-or a program that hangs for 0.2 s, means stop.
+**8. Safety.** The link sends every command several times and limits the speed. When a picture is
+late the car goes on by memory, and slows down after 0.3 s. No picture for 1 s, or a program that hangs for 0.3 s,
+means stop.

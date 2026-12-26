@@ -86,3 +86,32 @@ its side at the end, where there is no road to find.
 
 Time to decide: about 20 ms for a picture of full size, 33 ms for the slowest 5%, on a cloud machine. A new picture
 comes every 40 ms.
+
+## Video that is cut, and learning the track
+
+Our real video freezes now and then. The old program sent nothing while it waited for a picture, so the car
+stopped after 0.15 s, and after 0.3 s a person had to press G. Now it goes on by memory. Simulator, 40 s, circle
+20 cm, half resolution, 10 to 13 random cuts of 0.2 to 0.9 s (`tools.sim_race --cuts`), in laps a minute:
+
+| Cuts | Old, 50% | New, 50% | Old, 70% | New, 70% |
+| --- | --- | --- | --- | --- |
+| 0 | 3.94 | 4.33 | 4.99, 1 exit | 5.40, 1 exit |
+| 1 | 3.45, 2 exits | 4.27 | 0.51, got lost | 5.40 |
+| 2 | 3.95 | 4.33 | 4.67, 2 exits | 5.27, 2 exits |
+| 3 | 4.01 | 4.33, 1 exit | 3.76, 5 exits | 5.53 |
+| Times a person pressed G | 8 to 12 | **0** | 8 to 12 | **0** |
+
+In real time through the real link code, 60%, 44 s: 13 cuts, 3.3 laps, none of them stopped the car, 7 pictures
+over the line. At 60% some other random cuts were worse, with up to 3 exits in 45 s: a cut in a U-turn still hurts.
+
+**What learning gives.** Without cuts a lap at 80% is hardly faster after learning (about 9.6 instead of 9.8 s),
+because at this speed the camera already sees far enough. Its use is during cuts: with the same cuts it was mostly as
+good or a little better than without it.
+
+**Speed measured from the dashes.** The settings say 47 cm/s. A simulated car of 35, 60 and 75 cm/s was measured as
+0.74, 1.28 and 1.60 of that (true: 0.74, 1.28, 1.60).
+
+The one-minute runs at full resolution were repeated with the new driver, no exits: 60% 5.33 and 5.29 laps, 80%
+6.18 and 6.17 (forward and reversed).
+
+**None of this was tried on the real car yet.**

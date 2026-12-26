@@ -35,7 +35,7 @@ value. You write it into the config file yourself.
 - STOP. The zero is sent from the request itself, it does not wait for the driving loop.
 - Letting go in manual mode. If the "let go" message is lost, it counts as released after 0.5 s.
 - The page that pressed "סע" is silent for 1 s: closed, phone locked, or no Wi-Fi.
-- No new picture for 0.3 s, a crash of the driver, Disconnect, or Ctrl+C.
+- No new picture for 1 s (before that it goes on by memory, slower), a crash of the driver, Disconnect, or Ctrl+C.
 
 After each of these only "סע" starts it again. Connecting again never does.
 If the computer itself loses the car's Wi-Fi, no stop can arrive. See [real-car.md](real-car.md).

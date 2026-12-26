@@ -43,8 +43,10 @@ SPACE included, do nothing. By hand, the car keeps its last speed until you chan
 ## What stops the car
 
 - SPACE, Q, closing the window, or a crash of the program.
-- No new picture for 0.3 s. With `--camera` it then waits for G.
-- The driving loop hangs: the stop goes out within about 0.2 s.
+- No new picture for 1 s (`video_timeout_s`). Before that it goes on by memory, and slows down after
+  0.3 s. After the stop it waits for G, unless `resume_s` in `configs/real.yaml` is more than 0: then it
+  goes on alone if the pictures are back within that many seconds.
+- The driving loop hangs: the stop goes out within about 0.35 s.
 - If Wi-Fi drops, our "stop" cannot arrive. Only the car itself can stop then, which is what the
   last step of `check` tests.
 

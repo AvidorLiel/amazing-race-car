@@ -45,6 +45,8 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | FR-12 | Measure laps, lap times and lane exits | M | `tools.race_benchmark`, `tools.sim_race` |
 | FR-13 | Notice leaving the road, back up and go on | S | `test_recovery` |
 | FR-14 | Drive by hand | S | `test_dashboard`, `test_car` |
+| FR-16 | Learn the track in the first lap, and use it in the next ones | S | `test_lap_memory` |
+| FR-17 | Measure its own speed from the dashes | S | `test_lap_memory` |
 | FR-15 | A guided check of steering, motor, delay and Wi-Fi of the real car | S | `test_car`, `test_video_check` |
 
 ## 4. Quality requirements
@@ -54,8 +56,8 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | NFR-1 | Pass mark | 1 lap in 60 s, no lane exit | simulator: met. Real car: to be measured |
 | NFR-2 | Race goal | 5 laps in 60 s, no lane exit | simulator: 6.1. Real car: to be measured |
 | NFR-3 | Decide before the next picture | under 40 ms | about 20 ms, 33 ms for the slowest 5%, in our cloud test machine; measure on the laptop |
-| NFR-4 | No new picture: stop | within 0.3 s | `test_car` |
-| NFR-5 | The program hangs: stop | within 0.2 s | `test_car` |
+| NFR-4 | No new picture: slow down, then stop | after 0.3 s, and 1 s | `test_car` |
+| NFR-5 | The program hangs: stop | within 0.35 s | `test_car` |
 | NFR-6 | A person can always stop the car | one key, or one button on every screen | `test_car`, `test_dashboard` |
 | NFR-7 | The phone page is closed or locked: stop | within a second or so | `test_dashboard` |
 | NFR-8 | Simple to install | one `pip install`, four libraries | [README](../README.md) |
@@ -65,7 +67,8 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 
 1. The driver sees only pictures. It never reads the true position from the simulator.
 2. Speed never goes above `max_speed_pct`, or backward beyond `max_reverse_pct`, in `configs/real.yaml`.
-3. After any stop for safety, only a person can start the car again.
+3. After any stop for safety, only a person can start the car again. One exception can be turned on for the race:
+   `resume_s` lets it go on alone when lost video returns within a few seconds.
 4. Videos that show people's faces are not put in the repository.
 
 ## 6. Assumptions and risks
@@ -73,7 +76,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | Risk | What we do |
 | --- | --- |
 | The car turns too wide for the U-turns. On `pink_1` no line exists for a circle over about 27 cm | measure each car, choose the one that turns tighter; backing up as a last resort |
-| Video freezes | UDP instead of TCP; stop after 0.3 s; `tools.video_check` |
+| Video freezes | UDP instead of TCP; drive on by memory for up to 1 s; `tools.video_check` |
 | The delay is longer than believed | `tools.car latency` measures it |
 | The light in class is different | dark lines are compared with the floor next to them, not with a fixed gray |
 | Another track in the demo | no map; tested on random sheets |
