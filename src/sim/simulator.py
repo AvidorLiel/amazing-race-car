@@ -11,7 +11,7 @@ from src.core.config import SimConfig
 from src.core.obstacle import Color, Obstacle
 from src.core.types import WHEEL_STRAIGHT, Pose, SimState
 from src.sim.camera import GroundCamera
-from src.sim.car import CarModel
+from src.sim.car import TIME_EPS, CarModel
 from src.sim.track import Track
 
 SHEET_PX_PER_CM = 20.0
@@ -64,17 +64,30 @@ class Simulator:
 
     def read(self) -> tuple[float, np.ndarray]:
         self.advance()
-        frame = self._camera.render(self._sheet, SHEET_PX_PER_CM, self._car.pose)
-        self._camera.draw_obstacles(frame, self._car.pose, self.obstacles.values())
-        return self._car.time_s, self._degrade(frame)
+        return self._car.time_s, self.look(self._car.pose)
+
+    def look(self, pose: Pose) -> np.ndarray:
+        """What the camera sees when the car is there."""
+        frame = self._camera.render(self._sheet, SHEET_PX_PER_CM, pose)
+        self._camera.draw_obstacles(frame, pose, self.obstacles.values())
+        return self._degrade(frame)
 
     def advance(self) -> None:
         """Move one frame forward without drawing it (for fast scoring)."""
         dt = 1.0 / self.fps() / PHYSICS_STEPS_PER_FRAME
         for _ in range(PHYSICS_STEPS_PER_FRAME):
-            self._car.step(dt)
-            self._update_progress()
-            self._drive_over()
+            self._step(dt)
+
+    def move_to(self, time_s: float) -> None:
+        """Move on to this moment, also in the middle of a frame."""
+        dt = 1.0 / self.fps() / PHYSICS_STEPS_PER_FRAME
+        while time_s - self._car.time_s > TIME_EPS:
+            self._step(min(dt, time_s - self._car.time_s))
+
+    def _step(self, dt: float) -> None:
+        self._car.step(dt)
+        self._update_progress()
+        self._drive_over()
 
     @property
     def obstacles(self) -> dict[str, Obstacle]:

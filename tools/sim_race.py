@@ -6,6 +6,9 @@
                                                    the car we measured, on our white board
     python -m tools.sim_race --circle 26           a car that turns in a 26 cm circle
     python -m tools.sim_race --cuts 1              the video is cut every few seconds
+    python -m tools.sim_race --our-car --track pink_2 --speed 40 --late 1 --full-speed 95
+                                                   pictures come late, as in our recorded race, and the
+                                                   battery is fuller than the driver believes
     python -m tools.sim_race --pencil 1            a pencil sketch is still visible on the sheet
 
 Makes runs/<time>/ with raw.mp4, overlay.mp4, commands.csv and telemetry.csv, and prints the
@@ -24,6 +27,7 @@ from src.car.session import describe
 from src.core.config import SimConfig, as_real_car, load_config
 from src.perception.overlay import draw_race
 from src.recorder.run_recorder import RunRecorder, new_run_folder
+from src.sim.late_video import MOTOR_S, LateVideo, recorded_hold_ups
 from src.sim.pencil import pencil_sketch
 from src.sim.simulator import SHEET_PX_PER_CM, Simulator
 from src.sim.track import Track, load_track, random_variation
@@ -41,25 +45,46 @@ class Race:
     backed_up: int
 
 
+class SteadyVideo:
+    """A picture at every step of the simulator, without the missing ones."""
+
+    def __init__(self, sim: Simulator, missing: np.ndarray) -> None:
+        self._sim, self._missing, self._step = sim, missing, 0
+
+    def read(self) -> tuple[float, np.ndarray | None] | None:
+        """The time, and the picture: None if it is missing. Nothing after the last one."""
+        if self._step == len(self._missing):
+            return None
+        self._step += 1
+        if self._missing[self._step - 1]:
+            self._sim.advance()
+            return self._step / self._sim.fps(), None
+        return self._sim.read()
+
+    def send(self, wheel_pct: float, speed_pct: float) -> None:
+        self._sim.send(wheel_pct, speed_pct)
+
+
 def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
-         folder: Path | None = None, cuts: int | None = None, pencil: int | None = None) -> Race:
+         folder: Path | None = None, cuts: int | None = None, pencil: int | None = None,
+         late: int | None = None, full_speed_cm_s: float | None = None) -> Race:
+    """full_speed_cm_s: what the car really drives at 100%. The driver knows only the settings."""
     sheet = None if pencil is None else pencil_sketch(track, SHEET_PX_PER_CM, pencil)
-    sim = Simulator(config, track, sheet)
+    car = replace(config.car, max_speed_cm_s=full_speed_cm_s or config.car.max_speed_cm_s)
+    if late is not None:
+        car = replace(car, command_latency_s=MOTOR_S)
+    sim = Simulator(replace(config, car=car), track, sheet)
+    video = SteadyVideo(sim, missing_pictures(round(seconds * sim.fps()), sim.fps(), cuts)) \
+        if late is None else LateVideo(sim, seconds, recorded_hold_ups(seconds, late))
     driver = build_driver("race", config, speed_pct, HeldButtons())
     recorder = RunRecorder(folder, sim.fps(), wait=True) if folder else None
     lap_times: list[float] = []
     lap_start, exits, backed_up, was_out, was_back = 0.0, 0, 0, False, False
     try:
-        gaps = missing_pictures(round(seconds * sim.fps()), sim.fps(), cuts)
-        for step, missing in enumerate(gaps):
-            if missing:
-                sim.advance()
-                time_s, frame = (step + 1) / sim.fps(), None
-                wheel, speed = driver.coast(time_s)
-            else:
-                time_s, frame = sim.read()
-                wheel, speed = driver.decide(time_s, frame)
-            sim.send(wheel, speed)
+        while (news := video.read()) is not None:
+            time_s, frame = news
+            wheel, speed = driver.coast(time_s) if frame is None else driver.decide(time_s, frame)
+            video.send(wheel, speed)
             if recorder and frame is not None:
                 recorder.add(time_s, frame, draw_race(frame, driver, wheel, speed), wheel, speed,
                              describe(driver, frame, armed=True))
@@ -107,6 +132,8 @@ def main() -> None:
     parser.add_argument("--our-car", action="store_true", help="the car we measured (real.yaml)")
     parser.add_argument("--circle", type=float, help="turning circle in cm, instead of sim.yaml")
     parser.add_argument("--cuts", type=int, help="cut the video now and then: seed of the cuts")
+    parser.add_argument("--late", type=int, help="pictures come late, as in our recorded race: seed")
+    parser.add_argument("--full-speed", type=float, help="cm/s at 100%% that the driver does not know")
     parser.add_argument("--pencil", type=int, help="draw a pencil sketch: seed of the sketch")
     args = parser.parse_args()
     config, track = load_config("configs/sim.yaml"), load_track(f"tracks/{args.track}.yaml")
@@ -121,7 +148,8 @@ def main() -> None:
     if args.reverse:
         track = track.reversed()
     folder = new_run_folder()
-    result = race(config, track, args.speed, args.seconds, folder, args.cuts, args.pencil)
+    result = race(config, track, args.speed, args.seconds, folder, args.cuts, args.pencil,
+                  args.late, args.full_speed)
     print(f"laps in {args.seconds:.0f} s   {result.laps:.2f}")
     print("lap times      " + ", ".join(f"{t:.1f}" for t in result.lap_times) + " s")
     print(f"lane exits     {result.lane_exits}")
