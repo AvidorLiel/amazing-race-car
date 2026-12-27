@@ -69,3 +69,26 @@ def test_track_file_with_missing_keys_is_rejected(tmp_path):
 def test_swapped_dash_range_is_rejected(track):
     with pytest.raises(ValueError, match="smallest"):
         replace(track, dash_gap_cm=(3, 1))
+
+
+def test_track_with_drawn_borders(white_track):
+    """The road is what lies between the two borders, however wide it is there."""
+    white_track.validate()
+    assert white_track.is_on_road(white_track.centerline).all()
+    on_road = white_track.is_on_road(np.array(
+        [[80, 8], [80, 20], [80, 3], [80, 0.5], [152, 45], [-5, 10], [80, 70]], float))
+    assert on_road.tolist() == [True, False, True, False, True, False, False]
+    dark = white_track.render(10).min(2) < 100
+    for x, y in white_track.outer_cm[::9] + white_track.inner_cm[::9]:
+        assert dark[round(y * 10) - 2:round(y * 10) + 3, round(x * 10) - 2:round(x * 10) + 3].any()
+
+
+def test_drawn_borders_turn_around_with_the_track(white_track):
+    back = white_track.reversed()
+    back.validate()
+    assert np.array_equal(back.lane_mask(5), white_track.lane_mask(5))
+
+
+def test_one_border_is_not_a_road(white_track):
+    with pytest.raises(ValueError, match="both borders"):
+        replace(white_track, inner_cm=())

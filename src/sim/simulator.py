@@ -110,9 +110,14 @@ class Simulator:
             time_s=self._car.time_s, pose=self._car.pose, speed_cm_s=self._car.speed_cm_s,
             progress_cm=progress, lateral_offset_cm=self._offset(self._car.pose.position()),
             laps=max(0, self._progress_steps // len(self._track.centerline)),
-            lane_exit=max(map(abs, offsets)) > self._track.lane_width_cm / 2,
+            lane_exit=self._is_outside(offsets),
             collision=any(o.blocks_path() and self._touches(o)
                           for o in self._obstacles.values()))
+
+    def _is_outside(self, offsets: list[float]) -> bool:
+        if self._track.outer_cm:
+            return not self._track.is_on_road(np.array(self._corners())).all()
+        return max(map(abs, offsets)) > self._track.lane_width_cm / 2
 
     def top_view(self, px_per_cm: float = 7.0) -> np.ndarray:
         """Sheet from above with the car drawn on it, for people to look at."""

@@ -91,12 +91,13 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=80.0, help="speed limit in %%")
     parser.add_argument("--seconds", type=float, default=60.0)
     parser.add_argument("--reverse", action="store_true", help="drive the lap the other way")
+    parser.add_argument("--track", default="pink_1", help="pink_1 or white_1 (our own board)")
     parser.add_argument("--variation", type=int, help="seed of a random sheet")
     parser.add_argument("--circle", type=float, help="turning circle in cm, instead of sim.yaml")
     parser.add_argument("--cuts", type=int, help="cut the video now and then: seed of the cuts")
     parser.add_argument("--pencil", type=int, help="draw a pencil sketch: seed of the sketch")
     args = parser.parse_args()
-    config, track = load_config("configs/sim.yaml"), load_track("tracks/pink_1.yaml")
+    config, track = load_config("configs/sim.yaml"), load_track(f"tracks/{args.track}.yaml")
     if args.circle:
         angle = math.degrees(math.atan(2 * config.car.wheelbase_cm / args.circle))
         config = replace(config, car=replace(config.car, max_steer_left_deg=angle,

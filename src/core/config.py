@@ -1,7 +1,7 @@
 """Simulator settings, loaded from YAML. Unknown or missing keys are errors."""
 from __future__ import annotations
 
-from dataclasses import dataclass, fields, replace
+from dataclasses import MISSING, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
@@ -97,8 +97,8 @@ class SimConfig:
 def build_section(cls: type, section: str, raw: Any) -> Any:
     if not isinstance(raw, dict):
         raise ValueError(f"section '{section}' is missing or is not a mapping")
-    expected = {f.name for f in fields(cls)}
-    unknown, missing = set(raw) - expected, expected - set(raw)
+    needed = {f.name for f in fields(cls) if f.default is MISSING}
+    unknown, missing = set(raw) - {f.name for f in fields(cls)}, needed - set(raw)
     if unknown or missing:
         raise ValueError(f"section '{section}': unknown keys {sorted(unknown)}, "
                          f"missing keys {sorted(missing)}")

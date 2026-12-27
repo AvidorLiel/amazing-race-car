@@ -14,6 +14,7 @@ from src.core.config import build_section
 SAMPLE_STEP_CM = 0.25
 MIN_SHEET_MARGIN_CM = 0.3
 CURVATURE_WINDOW_CM = 1.5
+ROAD_PX_PER_CM = 10
 
 # BGR colors sampled from the recordings.
 THEMES: dict[str, dict] = {
@@ -38,6 +39,9 @@ class Track:
     dash_gap_cm: tuple[float, float]
     seed: int
     waypoints_cm: tuple[tuple[float, float], ...]
+    # The borders as they were drawn, if the road is not equally wide everywhere.
+    outer_cm: tuple[tuple[float, float], ...] = ()
+    inner_cm: tuple[tuple[float, float], ...] = ()
 
     def __post_init__(self) -> None:
         for key in ("size_cm", "dash_length_cm", "dash_gap_cm"):
@@ -48,9 +52,13 @@ class Track:
         for key in ("dash_length_cm", "dash_gap_cm"):
             if getattr(self, key)[0] > getattr(self, key)[1]:
                 raise ValueError(f"{key} must be [smallest, largest]")
-        object.__setattr__(self, "waypoints_cm", tuple(tuple(p) for p in self.waypoints_cm))
-        if any(len(p) != 2 for p in self.waypoints_cm):
-            raise ValueError("each waypoint must be [x, y]")
+        for key in ("waypoints_cm", "outer_cm", "inner_cm"):
+            points = tuple(tuple(p) for p in getattr(self, key))
+            object.__setattr__(self, key, points)
+            if any(len(p) != 2 for p in points):
+                raise ValueError(f"each point of {key} must be [x, y]")
+        if bool(self.outer_cm) != bool(self.inner_cm):
+            raise ValueError("a track needs both borders or none")
         if self.theme not in THEMES:
             raise ValueError(f"unknown theme '{self.theme}', choose from {sorted(THEMES)}")
         if len(self.waypoints_cm) < 4:
@@ -103,13 +111,30 @@ class Track:
     def lane_mask(self, px_per_cm: float) -> np.ndarray:
         w, h = (round(v * px_per_cm) for v in self.size_cm)
         mask = np.zeros((h, w), np.uint8)
+        if self.outer_cm:
+            for border, level in ((self.outer_cm, 255), (self.inner_cm, 0)):
+                cv2.fillPoly(mask, [_to_px(np.array(border), px_per_cm)], level)
+            return mask
         cv2.polylines(mask, [_to_px(self.centerline, px_per_cm)], True, 255,
                       round(self.lane_width_cm * px_per_cm))
         return mask
 
+    def is_on_road(self, points: np.ndarray) -> np.ndarray:
+        """For each place on the sheet: is it between the two borders?"""
+        columns, rows = np.round(points * ROAD_PX_PER_CM).astype(int).T
+        height, width = self._road.shape
+        inside = (columns >= 0) & (columns < width) & (rows >= 0) & (rows < height)
+        inside[inside] = self._road[rows[inside], columns[inside]] > 0
+        return inside
+
+    @cached_property
+    def _road(self) -> np.ndarray:
+        return self.lane_mask(ROAD_PX_PER_CM)
+
     def validate(self) -> None:
-        low = self.centerline.min(0) - self.lane_width_cm / 2
-        high = self.centerline.max(0) + self.lane_width_cm / 2
+        edge = np.array(self.outer_cm) if self.outer_cm else self.centerline
+        half = 0 if self.outer_cm else self.lane_width_cm / 2
+        low, high = edge.min(0) - half, edge.max(0) + half
         if (low < MIN_SHEET_MARGIN_CM).any() or \
                 (high > np.array(self.size_cm) - MIN_SHEET_MARGIN_CM).any():
             raise InvalidTrackError("the lane leaves the sheet")
@@ -171,7 +196,7 @@ def random_variation(base: Track, seed: int, attempts: int = 200) -> Track:
             base, name=f"{base.name}_var{seed}", theme=str(rng.choice(["pink", "white"])),
             lane_width_cm=float(rng.uniform(9.5, base.lane_width_cm)),
             dash_length_cm=(dash, dash * 1.5), dash_gap_cm=(gap, gap * 2),
-            seed=seed, waypoints_cm=tuple(map(tuple, points.tolist())))
+            seed=seed, waypoints_cm=tuple(map(tuple, points.tolist())), outer_cm=(), inner_cm=())
         try:
             candidate.validate()
         except InvalidTrackError:

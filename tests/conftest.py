@@ -35,3 +35,9 @@ def agile_config(small_config):
 @pytest.fixture(scope="session")
 def track():
     return load_track(ROOT / "tracks" / "pink_1.yaml")
+
+
+@pytest.fixture(scope="session")
+def white_track():
+    """Our white board. Its road is 12 cm wide on the straights and up to 20 cm in the bends."""
+    return load_track(ROOT / "tracks" / "white_1.yaml")
