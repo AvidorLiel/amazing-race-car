@@ -18,7 +18,7 @@ from dataclasses import replace
 import cv2
 import numpy as np
 
-from src.control.lane_driver import DriverConfig, LaneDriver, _densify
+from src.control.lane_driver import DriverConfig, LaneDriver, _densify, _is_beside
 from src.core.config import CameraConfig, CarConfig
 from src.core.road import Road, SpeedPlan
 from src.core.types import WHEEL_STRAIGHT, Pose
@@ -43,6 +43,7 @@ MAX_KINK = math.radians(45)    # where the two meet
 STEP_CM = 2.0
 WHEEL_CHOICES = np.linspace(-1, 1, 9)      # share of full lock, left to right
 MAX_LINE_CM = 36.0
+BACK_AFTER_CM = 10.0                       # a car that is over the edge must be back on the road by then
 KEEP_BEST = 300                            # lines kept after each step
 SAME_PLACE = np.array([0.5, 0.5, math.radians(5)])  # closer than this, keep only the better one
 OUTSIDE_COST = 20.0                        # per cm squared over the edge
@@ -250,6 +251,18 @@ class RaceDriver(LaneDriver):
         for _ in range(max(1, round(ahead_s / PREDICT_STEP_S))):
             future.step(ahead_s / max(1, round(ahead_s / PREDICT_STEP_S)) or 1e-6)
         return future.pose
+
+    def way_over_the_edge(self) -> tuple[float, float]:
+        if self._line is None or len(self._line) < 2 or len(self._path) < 2:
+            return math.inf, math.inf
+        steps = np.diff(self._line, axis=0)
+        places = np.column_stack([self._line[1:], np.arctan2(steps[:, 1], steps[:, 0])])
+        distance = np.linalg.norm(_body(places, _corners(self._car))[:, :, None]
+                                  - _densify(self._path), axis=3)
+        over = np.maximum(0.0, distance.min(2) - self.segmenter.half_lane_cm)
+        over = np.where(_is_beside(distance), over, 0.0).max(1)
+        later = np.cumsum(np.linalg.norm(steps, axis=1)) > BACK_AFTER_CM
+        return float(over.max()), float(over[later].max()) if later.any() else math.inf
 
     def _goal(self, path: np.ndarray, pose: Pose) -> np.ndarray | None:
         """Aim at the best line inside the lane instead of at the middle of the road."""

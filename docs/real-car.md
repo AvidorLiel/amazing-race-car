@@ -86,9 +86,10 @@ press G, push the car slowly by hand along a straight for 10 seconds, and press 
 is painted green and its borders red. `--camera` is the older driver, which follows the dashes.
 
 With both, a car that leaves the road or loses sight of it stops, backs up, and tries again, at most 3
-times in a row. Then it stands still with `lost`. It cannot see behind it, so it never backs up farther than
-14 cm behind the farthest place it reached, all tries together. Keep that space clear. A wheel a little over
-the line is no reason to stop, if the car sees the road and points along it. Settings:
+times in a row. Then it stands still with `lost`. It cannot see behind it, so it backs up no farther than
+8 cm behind the farthest place it reached, all tries together. That is its own estimate: the real way can be
+longer, so keep more space clear. A wheel a little over
+the line is no reason to stop, if the car sees the road and the way ahead leads back onto it. Settings:
 `configs/recovery.yaml`. To turn driving backward off,
 set `max_reverse_pct: 0` in `configs/real.yaml`. In `commands.csv`, a negative speed is backward.
 
