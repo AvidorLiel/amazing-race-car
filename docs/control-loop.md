@@ -24,6 +24,12 @@ sure only if it is dark and there is enough ink in the 7 mm around it (`min_ink`
 lighter pixel counts only right next to a sure one: it is the soft edge of the same line. These two thresholds
 are called hysteresis (`src/perception/ink.py`).
 
+The board shines, so a window in front of the car makes a bright stripe on it. The program took such a stripe for
+the edge of the board and threw the road away: in one drive of 27 December this happened at the same bend in every
+lap, the car stopped there four times and at last backed off the board. Now everything brighter than the board is
+first cut down to its brightness. On the same recording the road is then found in 926 of 930 pictures, before it
+was 820.
+
 Is a line a border or a dash? Look where it ends. A border goes all around the board, so in the picture it ends only
 where the view ends. A dash ends in the middle of the picture. The length says little: on our white board some
 dashes are 7 cm long, and a border with a hole in it has short pieces.

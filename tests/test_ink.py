@@ -67,6 +67,17 @@ def test_the_light_in_the_room_does_not_matter(picture, light):
     assert same.mean() > 0.998
 
 
+def test_the_board_between_two_bright_reflections_is_not_a_line(picture):
+    picture[:] = 130
+    for column in (150, 170, 190):
+        draw(picture, (column, 0), (column + 20, 200), 250, 9)
+    picture = cv2.GaussianBlur(picture, (5, 5), 0)
+    draw(picture, (300, 300), (340, 60), MARKER, 4)
+    ink = find_ink(picture, EVERYWHERE)
+    assert ink[70:290, 290:350].any(1).all()
+    assert not ink[:, :250].any()
+
+
 def test_a_higher_limit_is_less_sensitive(picture):
     draw(picture, (100, 300), (100, 200), MARKER, 2)
     assert find_ink(picture, EVERYWHERE, min_ink=0.2).any()

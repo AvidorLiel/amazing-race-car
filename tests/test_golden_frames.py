@@ -36,6 +36,11 @@ OUR_DRIVES = {
     "drive_white_bend": [(11.0, -1.4), (15.4, 0.2), (20.8, 3.6)],
     "drive_white_pencil": [(10.3, 0.8), (15.0, -1.2), (22.9, -0.8)],
     "drive_white_wide": [(10.3, 1.1), (14.0, -0.9), (21.1, -2.3), (28.5, 0.2)],
+    # Light from a door shines back from the board. It was taken for the edge of the board, so the road
+    # was thrown away, and the car turned off a straight road.
+    "drive_white_glare_straight": [(13.1, 1.2), (19.8, 2.3), (25.9, 3.3)],
+    "drive_white_glare_middle": [(11.0, 0.3), (15.8, 1.0), (22.2, 2.1), (28.8, 2.8)],
+    "drive_white_glare_bend": [(11.4, 0.4), (18.2, 0.7), (26.2, 1.1), (32.4, 1.6)],
     "drive_pink_corner": [(11.2, -2.1), (14.8, -1.9), (19.3, -1.7), (23.7, -1.7), (27.5, -0.6),
                           (30.5, 2.8), (32.4, 7.5)],
     "drive_pink_narrow": [(11.1, 0.4), (13.9, -1.9), (16.7, -3.3)],

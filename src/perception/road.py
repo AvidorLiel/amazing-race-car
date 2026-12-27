@@ -30,7 +30,7 @@ import numpy as np
 from src.core.config import CameraConfig
 from src.core.road import Road
 from src.perception.bev import FAR_CM, HALF_WIDTH_CM, PX_PER_CM, BirdsEyeView
-from src.perception.ink import MIN_INK, find_ink
+from src.perception.ink import MIN_INK, find_ink, without_glare
 from src.perception.lane import MAX_DASH_WIDTH_CM, MIN_ELONGATION, Dash, _chain
 
 ROW_SPACING_CM = 0.45          # farther away one camera row covers more floor than this
@@ -659,9 +659,11 @@ def _is_on_sheet(flat: np.ndarray, visible: np.ndarray, center: np.ndarray, left
                  right_cm: np.ndarray) -> bool:
     """Does the floor keep its color all the way from the dashes to the walls?
 
-    A sudden change is the edge of the sheet, so this is not the road. A slow one is only shade.
+    A sudden change is the edge of the sheet, so this is not the road. A slow one is only shade, and
+    a bright stripe is only light that shines back from the board. Beside a window or a glass door such
+    a stripe hid the road in our own drives, always at the same place, and the car stopped or drove off.
     """
-    normal = _right_of(center)
+    flat, normal = without_glare(flat, visible, most=1.0), _right_of(center)
     steps = 0
     for sign, wall_cm in ((-1, left_cm), (1, right_cm)):
         by_wall = np.isfinite(wall_cm) & (wall_cm > BESIDE_DASH_CM + BESIDE_WALL_CM)
