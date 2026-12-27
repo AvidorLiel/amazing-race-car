@@ -80,8 +80,11 @@ car never drives faster than it can see.
 passes through it: `angle = atan(2 * wheelbase * sin(a) / distance)`, where `a` is the direction to the point.
 Commands take time to arrive, so we aim from where the car *will be*, not from where the picture was taken.
 
-**7. Recovery.** Off the road, or blind for 0.12 s: stop and look again. If the car stands on the road, just drive on.
-If not, back up 4 to 14 cm while turning the nose along the road, and drive on slowly. Our car backs up at 4 to 16 cm/s with the same
+**7. Recovery.** A little over the border, but the way ahead leads back onto the road within 10 cm: just drive on, slowly.
+Off the road with no such way, or blind for 0.12 s: stop and look again. If the car stands on the road, or now sees a way back, drive on.
+If not, back up 4 to 8 cm while turning the nose along the road, and drive on slowly. Backing up is the last resort: there is no camera
+at the back, and the road runs 2 to 4 cm from the edge of the board. Our car fell off it backwards three times on 27 December, once after
+it cut a corner by 2 cm with the road right in front of it. Our car backs up at 4 to 16 cm/s with the same
 command, so the distance is measured from the pictures and not guessed. After that a wheel may still be a little over the border while
 the car turns back. That is a new mistake only if it gets worse. After 3 tries in a row it stands still.
 Where the car is on the road is known mostly from memory, because the camera does not see the floor beside the car. If

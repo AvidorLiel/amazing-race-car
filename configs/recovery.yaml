@@ -5,8 +5,9 @@ recovery:
   lost_s: 0.12             # [estimated] off the road or blind this long: stop and back up
   pause_s: 0.25            # [GUESS] stand still before changing direction, easier on the motor
   min_back_cm: 4.0         # [estimated]
-  max_back_cm: 14.0        # [estimated] there is no camera at the back, so never farther than this behind
-                           # the farthest place it reached, all tries together
+  max_back_cm: 8.0         # [estimated] there is no camera at the back, so never farther than this behind
+                           # the farthest place it reached, all tries together. With 14 our car fell off the
+                           # board three times on 27.12
   max_tries: 3             # then stop and wait for a person
   fresh_start_cm: 25.0     # after driving this far, the count of tries starts again
   aligned_deg: 25.0        # [estimated] close enough to the direction of the road to go on

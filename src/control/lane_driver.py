@@ -228,6 +228,11 @@ class LaneDriver:
         self.mode = "memory"
         return remembered
 
+    def way_over_the_edge(self) -> tuple[float, float]:
+        """How far a corner of the car will be over the edge of the road on the way ahead, in cm:
+        the most, and the most after the first BACK_AFTER_CM. This driver plans no way ahead."""
+        return math.inf, math.inf
+
     def _arrival_pose(self) -> Pose:
         """Where the car will be when the command sent now takes effect."""
         future = copy.deepcopy(self._motion)
@@ -254,6 +259,15 @@ class LaneDriver:
         goal = np.array([step @ pose.forward(), step @ pose.right()])
         too_short = distance[index] < MIN_GOAL_SHARE * self._config.lookahead_cm
         return None if too_short or goal[0] <= 0 else goal
+
+
+def _is_beside(distance: np.ndarray) -> np.ndarray:
+    """For each place (row): is its nearest road point (column) not one of the two ends?
+
+    Past the end of the known road, a big distance does not mean that the place is off the road.
+    """
+    nearest = distance.argmin(-1)
+    return (nearest > 0) & (nearest < distance.shape[-1] - 1)
 
 
 def _densify(path: np.ndarray, step_cm: float = 1.0) -> np.ndarray:

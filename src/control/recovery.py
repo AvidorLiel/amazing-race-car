@@ -2,13 +2,14 @@
 
 drive -> brake -> reverse -> settle -> drive
 
-A wheel a little over the line is no reason to stop if the car sees the road and points along it:
-driving on brings it back sooner. After braking the car looks again while it stands. If it is on
-the road after all, it drives on: backing up without a reason once took our car off the board.
+A wheel a little over the line is no reason to stop if the car sees the road and points along it, or
+if the way ahead leads back onto the road: driving on brings it back sooner. After braking the car looks
+again while it stands, and if one of these is true after all, it drives on.
 Backing up is half "the way we came" and half a three-point turn, with the front wheels turned
 the other way: the car comes back, and at the same time turns its nose along the road.
-There is no camera at the back, so the number of tries is limited, and the car never backs up
-farther than max_back_cm behind the farthest place it reached, however often it tries.
+It is the last resort: there is no camera at the back, and the road runs 2 to 4 cm from the edge of the
+board. Our car fell off it backwards three times. So the number of tries is limited, and the car never
+backs up farther than max_back_cm behind the farthest place it reached, however often it tries.
 """
 from __future__ import annotations
 
@@ -19,7 +20,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from src.control.lane_driver import LaneDriver, _densify
+from src.control.lane_driver import LaneDriver, _densify, _is_beside
 from src.control.pure_pursuit import wheel_toward
 from src.control.race_driver import RaceDriver
 from src.core.config import build_section
@@ -34,7 +35,8 @@ BEHIND_CM, MIN_AHEAD_CM = 3, 5         # which known road to compare a new one t
 KEEP_ROAD_CM = 30.0                  # known road to remember behind the car
 MAX_BACK_TO_NOSE_CM = 8.0           # a road that starts farther ahead says little about here
 STILL_CM_S = 2.0
-WORSE_CM = 0.7                      # after a try: this much further over the edge is a new mistake
+WORSE_CM = 0.7                      # this much further over the edge than before is a new mistake
+BACK_ON_ROAD_CM = 0.5               # so little over the edge counts as back on the road
 EASY_WHEEL = (12.0, 88.0)           # a goal that needs more than this is too hard to reach
 
 
@@ -162,7 +164,7 @@ class Recovery:
             and abs(self._motion.speed_cm_s) < STILL_CM_S
         if self._phase == "brake" and waited:
             # Only once at the same place, or it would stop here again and again.
-            if self._tries == 1 and self._can_go_on(time_s, wheel):
+            if self._tries == 1 and (self._gets_back(time_s) or self._can_go_on(time_s, wheel)):
                 self._go_on(time_s)
                 return wheel, min(speed, self._rules.reverse_pct)
             self._enter("reverse", time_s)
@@ -193,10 +195,11 @@ class Recovery:
         over_cm = self.over_the_edge()
         self._allowed_cm = min(self._allowed_cm, over_cm + WORSE_CM)
         if not self._moved or (self.goal is not None and
-                               (over_cm <= self._allowed_cm or self._is_aligned(time_s, wheel))):
+                               (over_cm <= self._allowed_cm or self._is_aligned(time_s, wheel)
+                                or self._gets_back(time_s))):
             self._fine_s = time_s
         if time_s - self._fine_s < self._rules.lost_s:
-            if self._tries:  # careful until the bad place is behind us
+            if self._tries or over_cm > 0:  # careful until the bad place is behind us
                 speed = min(speed, self._rules.reverse_pct)
             return wheel, speed
         if self._tries >= self._rules.max_tries or len(self._path) < 2:
@@ -252,6 +255,13 @@ class Recovery:
     def _can_go_on(self, time_s: float, wheel: float) -> bool:
         return self.goal is not None and not self.is_outside() and self._is_aligned(time_s, wheel)
 
+    def _gets_back(self, time_s: float) -> bool:
+        """Does the way ahead lead back onto the road, without getting farther off it first?"""
+        if self.goal is None or self._seen_s != time_s:
+            return False
+        most_cm, later_cm = self.way_over_the_edge()
+        return later_cm < BACK_ON_ROAD_CM and most_cm < self.over_the_edge() + WORSE_CM
+
     def _is_aligned(self, time_s: float, wheel: float) -> bool:
         """Does the car see the road right now, and point along it?"""
         return (self._seen_s == time_s and len(self._path) >= 2
@@ -278,15 +288,6 @@ class Recovery:
                                 self._car.max_steer_left_deg, self._car.max_steer_right_deg)
         share = max(-1.0, min(1.0, -self._direction_error() / FULL_LOCK_ERROR))
         return (same_way + WHEEL_STRAIGHT * (1 + share)) / 2
-
-
-def _is_beside(distance: np.ndarray) -> np.ndarray:
-    """For each row (a place): is its nearest road point not one of the two ends?
-
-    Past the end of the known road, a big distance does not mean that the place is off the road.
-    """
-    nearest = distance.argmin(1)
-    return (nearest > 0) & (nearest < distance.shape[1] - 1)
 
 
 class SafeLaneDriver(Recovery, LaneDriver):
