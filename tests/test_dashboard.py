@@ -361,6 +361,15 @@ def test_page_is_served_and_needs_nothing_from_the_internet(desk):
     assert outside == ['url("${link(']  # only letters from this program
 
 
+def test_the_page_fits_a_phone_held_upright_or_sideways(desk):
+    page = desk.request("GET", "/?token=good-token")[1].decode()
+    assert "width=device-width, initial-scale=1, viewport-fit=cover" in page
+    assert "(orientation: landscape)" in page  # sideways the bars get thin, or they hide the camera
+    assert "-webkit-text-size-adjust: 100%" in page  # an iPhone enlarges the letters when it turns
+    for side in ("left", "right", "bottom"):  # nothing under the front camera or the line at the bottom
+        assert f"env(safe-area-inset-{side})" in page
+
+
 def test_the_page_starts_at_the_speed_that_its_note_recommends(desk):
     page = desk.request("GET", "/?token=good-token")[1].decode()
     recommended = int(re.search(r"התחילו ב-(\d+)%", page)[1])

@@ -61,15 +61,24 @@ If the computer itself loses the car's Wi-Fi, no stop can arrive. See [real-car.
 
 ## What was tried
 
-On 27 December, in a real browser (Chromium), with the simulated car: a computer screen, a small laptop window, and phones of 390
-and 360 pixels. Connect, "סע", driving a lap, "עצור", SPACE, and the recording in the list, on the white board and on `pink_1`. Driving by hand
-with two fingers. A question of a test, and "עצור" while it waits. Watching a race, pausing it and moving its slider. No errors in the
-page. Without a car it said that there is no video after 16 s. **With the real car and a real phone it was not tried yet.**
+On 27 December, with the simulated car:
+
+- **Screens:** 18 sizes in Chromium, before and during a drive: phones from 320 pixels wide, upright and sideways, tablets, small laptops, and
+  screens up to 2560 pixels. Nothing scrolls sideways, no text is cut, and "עצור" is always on the screen. On a phone held sideways
+  the bars are thin, and the board is beside the camera.
+- **The engine of Safari** (WebKit): a phone upright and sideways, a tablet and a computer. The live pictures, the letters and a drive work.
+- **Use:** connect, "סע", driving a lap, "עצור", SPACE, and the recording in the list, on the white board and on `pink_1`. Driving by hand
+  with two fingers. A question of a test, and "עצור" while it waits. Watching a race, pausing it and moving its slider.
+- No errors in the page. Without a car it said that there is no video after 16 s.
+
+**With the real car and a real phone it was not tried yet.**
 
 ## Phone: read before relying on it
 
 - The phone needs the car's Wi-Fi to accept a **second device. This was never tested.** If the phone
   cannot join, or the video stops when it does, drive from the computer.
+- **Turn off the automatic lock of the phone.** A dark screen counts as a closed page, so the car stops. The page cannot keep the
+  screen on by itself: browsers allow that only for secure addresses (https).
 - **Another way to try, without the car's Wi-Fi:** connect the phone to the computer with a USB cable and turn on USB
   tethering (sharing the internet) on the phone. The computer stays on the car's Wi-Fi. Then start
   `-m tools.dashboard --phone`, and open the address that is not marked "on the car's Wi-Fi". Not tested yet.
