@@ -43,7 +43,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | FR-10 | Simulate the car, its camera and the track, close to the real ones | M | `test_simulator`, `test_car_and_camera` |
 | FR-11 | Web page for the phone: start, stop, live picture, speed limit, races | M | `test_dashboard` |
 | FR-12 | Measure laps, lap times and lane exits | M | `tools.race_benchmark`, `tools.sim_race` |
-| FR-13 | Notice leaving the road, and get back onto it | S | `test_recovery` |
+| FR-13 | Notice leaving the road, and get back onto it, also from beside it | S | `test_recovery`, `test_golden_frames` |
 | FR-14 | Drive by hand | S | `test_dashboard`, `test_car` |
 | FR-16 | Learn the track in the first lap, and use it in the next ones | S | `test_lap_memory` |
 | FR-17 | Measure its own speed from the pictures, because it changes with the battery | S | `test_speedometer`, `test_lap_memory` |

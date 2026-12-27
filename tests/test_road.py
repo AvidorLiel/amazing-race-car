@@ -1,4 +1,5 @@
 """Road segmentation checked against the simulator's true line. Only tests may read that truth."""
+import itertools
 from dataclasses import replace
 
 import cv2
@@ -12,7 +13,8 @@ from src.perception.road_overlay import draw_road
 from src.sim.camera import GroundCamera
 from src.sim.pencil import pencil_sketch
 from src.sim.simulator import Simulator
-from src.sim.track import random_variation
+from src.sim.track import load_track, random_variation
+from tests.conftest import ROOT
 
 PX_PER_CM = 20
 AHEAD_CM = 65.0
@@ -411,7 +413,31 @@ def test_nothing_to_see_is_not_a_road(bench):
 @pytest.mark.parametrize("pose", [Pose(-60.0, 50.0, np.pi), Pose(-30.0, 50.0, np.pi / 2),
                                   Pose(-5.0, 50.0, np.pi / 2), Pose(-5.0, 50.0, -np.pi / 2)])
 def test_car_off_the_sheet(bench, pose):
-    assert not bench.road(pose).found
+    """It is on no road. From close to the sheet it may see one behind a border, and then it says so."""
+    road = bench.road(pose)
+    assert not road.found or road.beside
+    step = bench.track.centerline - pose.position()
+    truth = np.column_stack([step @ pose.forward(), step @ pose.right()])
+    assert not road.found or gaps(road.center, truth).max() < 1.5
+
+
+@pytest.mark.parametrize("floor", [(128, 133, 130), (235, 235, 235), (90, 130, 170), (60, 60, 60)],
+                         ids=["gray", "white", "wood", "dark"])
+def test_the_floor_outside_the_board_is_not_a_road(half_camera, monkeypatch, floor):
+    """A border with floor on the other side looks like a road. The car once followed one off the table."""
+    monkeypatch.setattr("src.sim.camera.FLOOR_BGR", floor)
+    bench = Bench(half_camera, load_track(ROOT / "tracks" / "pink_2.yaml"))
+    width, height = bench.track.size_cm
+    outside = 0
+    for index in range(0, len(bench.track.centerline), 25):
+        for side_cm, turn_deg in itertools.product((-9.0, -7.5, 7.5, 9.0), (-35, 0, 35)):
+            pose = bench.pose(index, side_cm, turn_deg)
+            road = bench.road(pose)
+            if road.found and road.confidence >= 0.4:
+                forward, right = np.array(pose.forward()), np.array(pose.right())
+                x, y = (pose.position() + road.center[:, :1] * forward + road.center[:, 1:] * right).T
+                outside += np.mean((x > 0) & (x < width) & (y > 0) & (y < height)) < 0.5
+    assert outside <= 1                             # of 492 places
 
 
 @pytest.mark.parametrize("side_cm", [-6.0, 6.0])

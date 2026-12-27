@@ -15,13 +15,14 @@ def no_points() -> np.ndarray:
 
 @dataclass(frozen=True)
 class Road:
-    """The road region the car is on, seen in one frame."""
+    """The road region the car is on, or the one beside it if the car is on none, seen in one frame."""
 
     mask: np.ndarray                                             # yes/no, bird's-eye view
     center: np.ndarray = field(default_factory=no_points)        # middle of the region
     left: np.ndarray = field(default_factory=no_points)          # seen black edge, left side
     right: np.ndarray = field(default_factory=no_points)         # seen black edge, right side
     confidence: float = 0.0                                      # 0-1
+    beside: bool = False                                         # a border lies between it and the car
 
     @property
     def found(self) -> bool:

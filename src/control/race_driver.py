@@ -22,7 +22,7 @@ from src.control.lane_driver import DriverConfig, LaneDriver, _densify, _is_besi
 from src.core.config import CameraConfig, CarConfig
 from src.core.road import Road, SpeedPlan
 from src.core.types import WHEEL_STRAIGHT, Pose
-from src.perception.lane import LaneEstimate
+from src.perception.lane import CAR_NOSE, LaneEstimate
 from src.perception.road import RoadSegmenter
 from src.perception.speedometer import Speedometer
 from src.planning.lap_memory import LapMemory
@@ -35,6 +35,8 @@ PREDICT_STEP_S = 0.02
 LEARN_FROM_CM = 12.0           # a shorter piece of road says little about how it bends
 LEARNED_AHEAD_CM = 60.0        # how much of the last lap to add after the road seen now
 MAX_DISAGREED = 3              # pictures in a row
+INSIDE_CM = 3.0                # so near the middle of the road it knows, the car is surely on it
+BESIDE_CAR_CM = 15             # before and after the car: the part of the known road that lies beside it
 JOIN_TOLERANCE_CM = 1.5        # between the road seen now and the road seen before
 JOIN_POINTS = 6                # they are joined at one of the last points of the road seen now
 MAX_KINK = math.radians(45)    # where the two meet
@@ -76,6 +78,7 @@ class RaceDriver(LaneDriver):
         self._motion = MeasuredCar(car, Pose(0, 0, 0), race)
         self._from_road = False
         self._disagreed = 0
+        self._last_road = np.empty((0, 2))    # as remembered last, also when it is too old to steer by
         self.segmenter = RoadSegmenter(camera, config.lane_width_cm, config.min_ink)
         self.road = Road(np.zeros((1, 1), bool))
         self.plan = SpeedPlan()
@@ -122,13 +125,36 @@ class RaceDriver(LaneDriver):
         """The middle of the segmented road. If that is not clear, the dashes."""
         view = self.view(frame)
         flat = view.warp(frame)
-        self.road = self.segmenter.segment(flat, view)
+        known = self._last_road if len(self._path) < 2 else self._path
+        known = self._motion.pose.to_local(known) if len(known) >= 2 else None
+        inside = self._remembers() and np.linalg.norm(_densify(known) - CAR_NOSE, axis=1).min() < INSIDE_CM
+        self.road = self.segmenter.segment(flat, view, known, inside)
         self._measure_speed()
-        center = self._believable(self.road.center, self.road.confidence)
+        if self.road.beside:
+            center = self._if_ours(self.road, known)
+        else:
+            center = self._believable(self.road.center, self.road.confidence)
         self._from_road = len(center) >= 2
         if self._from_road:
-            return LaneEstimate(center, confidence=self.road.confidence)
+            return LaneEstimate(center, confidence=self.road.confidence, beside=self.road.beside)
         return self._detector.detect_flat(flat)
+
+    def _if_ours(self, road: Road, known: np.ndarray | None) -> np.ndarray:
+        """The middle of a road that lies behind a border, if it is the one that the car left.
+
+        The next lane is a whole lane away from ours. So if this one is nearer, the car is outside, and the
+        memory, which can be some cm wrong, starts again from what is seen.
+        """
+        if known is None or not road.found or road.confidence < self._race.min_road_confidence:
+            return road.center[:0]
+        # Only beside the car: after a U-turn our own road is the lane next to us.
+        known, nearest = _densify(known), road.center[_nearest_first(road.center)[:5]]
+        here = _nearest_first(known)[0]
+        near = known[max(0, here - BESIDE_CAR_CM):here + BESIDE_CAR_CM]
+        if np.linalg.norm(nearest[:, None] - near[None], axis=2).min() > self.segmenter.half_lane_cm:
+            return road.center[:0]
+        self._disagreed, self._path = 0, self._path[:0]
+        return road.center
 
     def _measure_speed(self) -> None:
         """Without speeds measured by a person, correct max_speed_cm_s while driving."""
@@ -193,6 +219,11 @@ class RaceDriver(LaneDriver):
         if len(old):
             self._path = _add_what_follows(self._path, _densify(old))
         self._use_last_lap(estimate)
+        self._last_road = self._path
+
+    def stand_still(self, time_s: float) -> None:
+        super().stand_still(time_s)
+        self._last_road = self._path          # a person may move the car now, so it knows no road
 
     def _use_last_lap(self, estimate: LaneEstimate) -> None:
         """After the road seen now, put the road that was there one lap ago."""
@@ -279,6 +310,10 @@ class RaceDriver(LaneDriver):
             return None
         self._line = pose.to_world(line)
         return super()._goal(self._line, pose)
+
+
+def _nearest_first(path: np.ndarray) -> np.ndarray:
+    return np.linalg.norm(path - CAR_NOSE, axis=1).argsort()
 
 
 def find_line(road: np.ndarray, bend_now: float, car: CarConfig, half_lane_cm: float,

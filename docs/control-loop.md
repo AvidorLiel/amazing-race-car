@@ -32,6 +32,10 @@ lap, the car stopped there four times and at last backed off the board. Now ever
 first cut down to its brightness. On the same recording the road is then found in 926 of 930 pictures, before it
 was 820.
 
+What is the board? The lines are drawn on it, so its color is the usual one a little beside the lines. At the edge of the
+board most of the picture is the floor of the room, and a program that took the usual color of the whole picture for the
+board followed the border on the wrong side, off the board.
+
 Is a line a border or a dash? Look where it ends. A border goes all around the board, so in the picture it ends only
 where the view ends. A dash ends in the middle of the picture. The length says little: on our white board some
 dashes are 7 cm long, and a border with a hole in it has short pieces.
@@ -40,6 +44,11 @@ Between two borders there is always a dashed line, so the dashes lead: if a row 
 border beside it, the middle of the road is that row. This also works where the road is 9 cm wide or 20, as in the
 bends of our boards. After the row, or without one, the path walks on through the places that are half a lane from a
 border. It may not cross a border.
+
+A border looks the same from both sides. A car that stood outside, beside the road, took the strip on its own side of the
+line for the road, and drove farther away. So a road without dashes is not believed when a row of dashes lies just behind its
+border. Then the car is outside, and the road is where the dashes are. If that is near the road that the car
+remembers, it is the road it left, and it drives back to it. If it is a whole lane away, it is the lane next to ours, and is ignored.
 
 Every road comes with a trust from 0 to 1. Below 0.5 the car does not steer by it, and goes on by memory.
 

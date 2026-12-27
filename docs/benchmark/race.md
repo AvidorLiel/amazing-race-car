@@ -346,3 +346,25 @@ there, 2 to 6 times in 25 s. **The right direction and the right car matter more
 have to back up at all.
 
 **On the real car the new version was not driven yet.** That is the next thing to do.
+
+## A car that stands beside its road
+
+On 27 December the car sometimes backed up and still stood outside the border. Then it did not find the road any more, or
+followed the strip between the border and the edge of the board. In both cases it saw the road well, but on the other side of a border,
+and it was made to ignore every road there: usually that is the next lane.
+
+Now it tells the two apart: a road with dashes right behind one border, near the road that it remembers, is the one it left. And the floor of
+the room is not taken for a road any more. We put a simulated car beside the roads of `pink_2`, at 492 places near the borders, and counted how
+often it believed in a road that is not on the board (`tests/test_road.py`). On a gray, a wooden and a dark floor it was 11 or 12 times, now it
+is once at most. On a white floor it was and is never.
+
+Then we let the simulated car drive, and after 2.5 s put it 6.5 to 14 cm from the middle of its road, turned by up to 85 degrees. 24 places,
+the same for both versions:
+
+| Version | Back on the road and driving | Fell off the board | Drove the wrong way | Stood still |
+| --- | --- | --- | --- | --- |
+| Before | 19 | 4 | 1 | 0 |
+| Now | 21 | 2 | 0 | 1 |
+
+When the car turns hard by mistake for 0.3 to 0.8 s, this does not help: with both versions it fell off in 11 of 24 cases, mostly before the
+mistake was over. So the car must not get that far, and that is what the gentle corrections are for.
