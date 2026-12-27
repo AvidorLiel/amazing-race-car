@@ -18,7 +18,8 @@ link:
   # team with this model measured a 33 cm circle at 64 and 24 cm at 32, and no gain beyond that
   # (github.com/Haim-Barby/mobilcar, car_calibration). To be measured again on our car.
   steer_left_byte: 32
-  steer_center_byte: 128     # change by a few if the car pulls to one side
+  steer_center_byte: 117     # [measured] at 128 our car turns 3 degrees to the right (phone video, 27.12). One
+                             # byte is about 0.2 degrees. Lower: more to the left
   steer_right_byte: 224
   # Motor power: 128 is stop. Ours turns its wheels at 136 in the air, but on the floor cars of this
   # model start to move only at 142-148 (measured by two other teams, more on a tired battery).
@@ -35,12 +36,11 @@ link:
 # Where the real car differs from the simulated one: any value of `car` in configs/sim.yaml.
 car:
   command_latency_s: 0.21    # [measured] from the camera to the wheels, in two recorded drives of 27.12
-  max_speed_cm_s: 85.0       # [measured] 34 and 32 cm/s at 40% in two recorded drives of 27.12. In two others 20
-                             # and 18, probably with a tired battery. So the car measures its speed while driving
-  # How far the wheels turn: atan(8 / turning circle in cm). From the recorded drives of 27.12, at full lock:
-  # 39 cm to the left and 27.5 to the right in the night, 26 and 25 in the afternoon. In the afternoon half
-  # a turn of the wheel did even more, as if the car could turn 19 and 22 degrees. So with the numbers of
-  # the night (11.6 and 16.2) it steered too hard and swung from side to side. Too small here: it swings.
-  # Too big: it turns too little in the bends. How to measure: docs/real-car.md
-  max_steer_left_deg: 18.0   # [measured] between full lock and half
-  max_steer_right_deg: 20.0  # [measured] between full lock and half
+  max_speed_cm_s: 65.0       # [measured] at 40%: 26 cm/s in the phone video of 27.12. In four other drives 34, 32,
+                             # 20 and 18, so it depends on the battery. The car also measures it while driving
+  # How far the wheels turn: atan(8 / turning circle in cm). Measured in the phone video of 27.12, which
+  # shows the car from above: 18.3 degrees to the left and 21.3 to the right. That is a circle of 24 cm and
+  # one of 20.5. Too small here: it steers too hard and swings from side to side. Too big: it turns too
+  # little in the bends. How to measure: docs/real-car.md
+  max_steer_left_deg: 18.0   # [measured]
+  max_steer_right_deg: 21.0  # [measured]

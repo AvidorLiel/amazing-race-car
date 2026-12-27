@@ -12,8 +12,8 @@ from src.sim.track import load_track
 from tools.sim_race import our_car, race
 
 # [measured] how far the wheels turned in our drives of 27.12, in degrees. In the afternoon half a turn of the
-# wheel did as much as in a car with these angles.
-NIGHT = {"max_steer_left_deg": 11.6, "max_steer_right_deg": 16.2}
+# wheel did as much as in a car with these angles. In the night the battery was full.
+NIGHT = {"max_steer_left_deg": 11.6, "max_steer_right_deg": 16.2, "max_speed_cm_s": 85.0}
 AFTERNOON = {"max_steer_left_deg": 19.0, "max_steer_right_deg": 22.0}
 
 
