@@ -2,11 +2,13 @@
 
 drive -> brake -> reverse -> settle -> drive
 
-After braking the car looks again while it stands. If it is on the road after all, it drives on:
-backing up without a reason once took our car off the board.
+A wheel a little over the line is no reason to stop if the car sees the road and points along it:
+driving on brings it back sooner. After braking the car looks again while it stands. If it is on
+the road after all, it drives on: backing up without a reason once took our car off the board.
 Backing up is half "the way we came" and half a three-point turn, with the front wheels turned
 the other way: the car comes back, and at the same time turns its nose along the road.
-There is no camera at the back, so the distance and the number of tries are limited.
+There is no camera at the back, so the number of tries is limited, and the car never backs up
+farther than max_back_cm behind the farthest place it reached, however often it tries.
 """
 from __future__ import annotations
 
@@ -72,6 +74,7 @@ class Recovery:
         self._fine_s = 0.0         # the last moment with nothing wrong
         self._last_s = 0.0
         self._backed_cm = self._forward_cm = 0.0
+        self._behind_cm = 0.0      # how far back we are from the farthest place we reached
         self._tries = 0
         self._moved = False
         self._trail: list[np.ndarray] = []  # where the car drove, newest last
@@ -166,8 +169,9 @@ class Recovery:
             return wheel, speed
         elif self._phase == "reverse":
             self._backed_cm -= moved_cm
+            self._behind_cm -= moved_cm
             enough = self._backed_cm >= self._rules.min_back_cm and self._can_go_on(time_s, wheel)
-            if enough or self._backed_cm >= self._rules.max_back_cm:
+            if enough or self._behind_cm >= self._rules.max_back_cm:
                 self._enter("settle", time_s)
         self.mode = self._phase
         if self._phase == "reverse":
@@ -181,9 +185,11 @@ class Recovery:
         if not self._trail or np.linalg.norm(here - self._trail[-1]) >= TRAIL_STEP_CM:
             self._trail = [*self._trail, here][-round(TRAIL_CM / TRAIL_STEP_CM):]
         self._forward_cm += moved_cm
+        self._behind_cm = max(0.0, self._behind_cm - moved_cm)
         if self._forward_cm > self._rules.fresh_start_cm:
             self._tries = 0
-        if not self._moved or (self.goal is not None and not self.is_outside()):
+        if not self._moved or (self.goal is not None and
+                               (not self.is_outside() or self._is_aligned(time_s, wheel))):
             self._fine_s = time_s
         if time_s - self._fine_s < self._rules.lost_s:
             if self._tries:  # careful until the bad place is behind us
@@ -215,7 +221,11 @@ class Recovery:
         return bool((_is_beside(distance) & too_far).any())
 
     def _can_go_on(self, time_s: float, wheel: float) -> bool:
-        return (self.goal is not None and self._seen_s == time_s and not self.is_outside()
+        return self.goal is not None and not self.is_outside() and self._is_aligned(time_s, wheel)
+
+    def _is_aligned(self, time_s: float, wheel: float) -> bool:
+        """Does the car see the road right now, and point along it?"""
+        return (self._seen_s == time_s and len(self._path) >= 2
                 and abs(self._direction_error()) < math.radians(self._rules.aligned_deg)
                 and EASY_WHEEL[0] < wheel < EASY_WHEEL[1])
 

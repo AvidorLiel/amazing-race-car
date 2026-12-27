@@ -344,7 +344,8 @@ def _distance_map(road: np.ndarray) -> np.ndarray:
     beyond = road[-1] + last / max(np.linalg.norm(last), 1e-6) * 10
     cells = (np.vstack([road, beyond]) + [MAP_BACK_CM, MAP_SIDE_CM]) * CELLS_PER_CM
     cv2.polylines(empty, [np.round(cells[:, ::-1]).astype(np.int32)], False, 0, 1)
-    return cv2.distanceTransform(empty, cv2.DIST_L2, 5) / CELLS_PER_CM
+    # The limit matters only when no part of the road is on the map: then it would be endless.
+    return np.minimum(cv2.distanceTransform(empty, cv2.DIST_L2, 5) / CELLS_PER_CM, MAP_SIDE_CM)
 
 
 def _lookup(distances: np.ndarray, points: np.ndarray) -> np.ndarray:
