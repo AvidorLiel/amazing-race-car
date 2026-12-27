@@ -43,7 +43,7 @@ MAX_KINK = math.radians(45)    # where the two meet
 STEP_CM = 2.0
 WHEEL_CHOICES = np.linspace(-1, 1, 9)      # share of full lock, left to right
 MAX_LINE_CM = 36.0
-BACK_AFTER_CM = 10.0                       # a car that is over the edge must be back on the road by then
+BACK_AFTER_CM, BACK_UNTIL_CM = 10.0, 18.0  # a car that is over the edge must be on the road between these
 KEEP_BEST = 300                            # lines kept after each step
 SAME_PLACE = np.array([0.5, 0.5, math.radians(5)])  # closer than this, keep only the better one
 OUTSIDE_COST = 20.0                        # per cm squared over the edge
@@ -259,10 +259,11 @@ class RaceDriver(LaneDriver):
         places = np.column_stack([self._line[1:], np.arctan2(steps[:, 1], steps[:, 0])])
         distance = np.linalg.norm(_body(places, _corners(self._car))[:, :, None]
                                   - _densify(self._path), axis=3)
-        over = np.maximum(0.0, distance.min(2) - self.segmenter.half_lane_cm)
-        over = np.where(_is_beside(distance), over, 0.0).max(1)
-        later = np.cumsum(np.linalg.norm(steps, axis=1)) > BACK_AFTER_CM
-        return float(over.max()), float(over[later].max()) if later.any() else math.inf
+        over, known = np.maximum(0.0, distance.min(2) - self.segmenter.half_lane_cm), _is_beside(distance)
+        along = np.cumsum(np.linalg.norm(steps, axis=1))
+        soon = (along > BACK_AFTER_CM) & (along < BACK_UNTIL_CM)
+        later_cm = over[soon].max() if soon.any() and known[soon].all() else math.inf
+        return float(np.where(known, over, 0.0).max()), float(later_cm)
 
     def _goal(self, path: np.ndarray, pose: Pose) -> np.ndarray | None:
         """Aim at the best line inside the lane instead of at the middle of the road."""

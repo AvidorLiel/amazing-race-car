@@ -229,8 +229,8 @@ class LaneDriver:
         return remembered
 
     def way_over_the_edge(self) -> tuple[float, float]:
-        """How far a corner of the car will be over the edge of the road on the way ahead, in cm:
-        the most, and the most after the first BACK_AFTER_CM. This driver plans no way ahead."""
+        """How far a corner of the car will be over the edge of the road on the way ahead, in cm: the most,
+        and the most from 10 to 18 cm ahead. Infinite if not known. This driver plans no way ahead."""
         return math.inf, math.inf
 
     def _arrival_pose(self) -> Pose:
