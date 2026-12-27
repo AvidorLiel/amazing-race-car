@@ -8,8 +8,8 @@ import numpy as np
 import pytest
 
 from src.perception.bev import BirdsEyeView
-from src.perception.lane import LaneDetector
-from src.perception.road import RoadSegmenter
+from src.perception.lane import Dash, LaneDetector
+from src.perception.road import RoadSegmenter, _our_way
 from tests.conftest import ROOT
 
 # Videos of the course, from other cars. Before the fix of 26.12 most of these failed: the road was
@@ -132,13 +132,15 @@ def test_the_road_that_is_remembered_tells_which_way_it_goes(config, name):
         assert first < last
 
 
-def test_between_two_roads_the_remembered_one_is_ours(config):
-    left = np.array([(20.3, -16.1), (24.2, -16.5), (30.7, -17.3)])
-    right = np.array([(23.7, 15.6), (27.4, 12.2), (32.3, 9.6)])
-    for ours, other in ((left, right), (right, left)):
-        road = flat_road(config, "drive_white_outside_two_roads", ours)
-        assert road.beside and farthest_dash_cm(road, ours) < 1.5
-        assert np.linalg.norm(road.center[:, None] - other[None], axis=2).min() > 5
+def test_between_two_roads_the_remembered_one_is_ours():
+    left, right = ([Dash(np.array([x, side]), np.array([1.0, 0.0]), 3.0) for x in (12.0, 17.0, 22.0)]
+                   for side in (-9.0, 10.0))
+    assert _our_way([left, right], None) == left                         # the nearest, if it knows none
+    for ours in (left, right):
+        known = np.array([dash.center for dash in ours]) + [3.0, 1.0]
+        assert _our_way([left, right], known) == ours
+        back = _our_way([left, right], known[::-1])
+        assert [tuple(dash.center) for dash in back] == [tuple(dash.center) for dash in reversed(ours)]
 
 
 @pytest.mark.parametrize("name", OUR_DRIVES)

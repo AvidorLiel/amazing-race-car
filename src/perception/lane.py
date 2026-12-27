@@ -45,6 +45,7 @@ class LaneEstimate:
     confidence: float = 0.0
     # Same kind of path, guessed from a solid line. Set when dashes are not enough.
     wall_path: np.ndarray | None = None
+    beside: bool = False           # the car is not on this road: a border lies between them
 
     @property
     def found(self) -> bool:

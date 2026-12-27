@@ -137,11 +137,13 @@ class RoadSegmenter:
         """The part of the flat picture in which lines are looked for."""
         return self._roi
 
-    def segment(self, flat: np.ndarray, view: BirdsEyeView, known: np.ndarray | None = None) -> Road:
+    def segment(self, flat: np.ndarray, view: BirdsEyeView, known: np.ndarray | None = None,
+                inside: bool = False) -> Road:
         """The road in one flattened frame. Not found: an empty Road with confidence 0.
 
         known: the road as the driver remembers it, seen from the car. It is used only when the car is
         not on a road, to tell which of two roads is ours, and which way it goes.
+        inside: the driver is sure that the car is on its road. Then a road behind a border is another lane.
         """
         if view is not self._view:
             self._view, self._roi = view, region_of_interest(view)
@@ -162,7 +164,7 @@ class RoadSegmenter:
         if not self._pair_seen:
             self._guess_half_lane(lines, dashes)
         center, on_dash = self._path_from(chain, lines, walls)
-        if not on_dash.any():
+        if not on_dash.any() and not inside:
             behind = _our_way(_rows_behind_border(dashes, lines, walls, self.half_lane_cm), known)
             beside, on_its_dash = self._path_from(behind, lines, walls)
             if len(behind) and on_its_dash.any():
@@ -731,7 +733,7 @@ def _is_on_sheet(flat: np.ndarray, visible: np.ndarray, center: np.ndarray, left
     a bright stripe is only light that shines back from the board. Beside a window or a glass door such
     a stripe hid the road in our own drives, always at the same place, and the car stopped or drove off.
     """
-    flat, normal = without_glare(flat, visible, most=1.0), _right_of(center)
+    flat, normal = without_glare(flat, visible, most=1.0, not_glare=0.6), _right_of(center)
     steps = 0
     for sign, wall_cm in ((-1, left_cm), (1, right_cm)):
         by_wall = np.isfinite(wall_cm) & (wall_cm > BESIDE_DASH_CM + BESIDE_WALL_CM)

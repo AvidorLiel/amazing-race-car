@@ -52,7 +52,7 @@ class FakeSegmenter:
         self.answer = Road(np.ones((310, 480), bool), np.asarray(center, float),
                            confidence=confidence)
 
-    def segment(self, flat, view):
+    def segment(self, flat, view, known=None, inside=False):
         return self.answer
 
 

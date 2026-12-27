@@ -39,6 +39,11 @@ border beside it, the middle of the road is that row. This also works where the 
 bends of our boards. After the row, or without one, the path walks on through the places that are half a lane from a
 border. It may not cross a border.
 
+A border looks the same from both sides. A car that stood outside, beside the road, took the strip on its own side of the
+line for the road, and drove farther away. So a road without dashes is not believed when a row of dashes lies just behind its
+border. Then the car is outside, and the road is where the dashes are. If that is near the road that the car
+remembers, it is the road it left, and it drives back to it. If it is a whole lane away, it is the lane next to ours, and is ignored.
+
 Every road comes with a trust from 0 to 1. Below 0.5 the car does not steer by it, and goes on by memory.
 
 **3. Memory.** The car remembers the road it saw a moment ago, and moves it as the car moves. A road that

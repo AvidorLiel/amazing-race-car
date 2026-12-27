@@ -55,7 +55,8 @@ picture -> seen from above -> road between two borders -> best line and speed ->
    a dash, one that goes on is a border. When only one border is in view, the dashes tell which side of it is the road.
 3. **The line.** From the lines this car is able to drive, choose one that keeps its whole body in the lane.
 4. **The speed.** Fast on a straight, and braking before the bend, early enough.
-5. **Mistakes.** If the car leaves the road it stops, backs up a little and tries again, at most 3 times.
+5. **Mistakes.** If the car leaves the road and the way ahead leads back, it drives on slowly. If not, it stops, backs up a
+   little and tries again, at most 3 times.
 
 The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 

@@ -94,11 +94,11 @@ class Recovery:
         estimate = super()._look(frame)
         if starting_over:
             clear = estimate.found and estimate.confidence >= self._config.min_confidence \
-                and abs(estimate.path[0][1]) < self._config.lane_width_cm / 2
+                and not estimate.beside and abs(estimate.path[0][1]) < self._config.lane_width_cm / 2
             if not clear:
                 self._path = known
             return estimate
-        if estimate.found and self._is_other_road(estimate.path):
+        if estimate.found and not estimate.beside and self._is_other_road(estimate.path):
             estimate = replace(estimate, path=np.empty((0, 2)), dashes=(), confidence=0.0)
         if estimate.wall_path is not None and self._is_other_road(estimate.wall_path):
             estimate = replace(estimate, wall_path=None)
@@ -243,7 +243,8 @@ class Recovery:
     def _sees_itself_inside(self) -> bool:
         """Does the road seen in this picture, drawn straight back, lead to the nose of the car?"""
         road, car = self.estimate.path, self._car
-        if len(road) < 2 or self.estimate.confidence < self._config.min_confidence:
+        if len(road) < 2 or self.estimate.beside \
+                or self.estimate.confidence < self._config.min_confidence:
             return False
         ahead = road[min(3, len(road) - 1)] - road[0]
         back_cm = road[0][0] - car.wheelbase_cm - (car.length_cm - car.wheelbase_cm) / 2

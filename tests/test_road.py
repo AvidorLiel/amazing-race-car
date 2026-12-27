@@ -411,7 +411,12 @@ def test_nothing_to_see_is_not_a_road(bench):
 @pytest.mark.parametrize("pose", [Pose(-60.0, 50.0, np.pi), Pose(-30.0, 50.0, np.pi / 2),
                                   Pose(-5.0, 50.0, np.pi / 2), Pose(-5.0, 50.0, -np.pi / 2)])
 def test_car_off_the_sheet(bench, pose):
-    assert not bench.road(pose).found
+    """It is on no road. From close to the sheet it may see one behind a border, and then it says so."""
+    road = bench.road(pose)
+    assert not road.found or road.beside
+    step = bench.track.centerline - pose.position()
+    truth = np.column_stack([step @ pose.forward(), step @ pose.right()])
+    assert not road.found or gaps(road.center, truth).max() < 1.5
 
 
 @pytest.mark.parametrize("side_cm", [-6.0, 6.0])
