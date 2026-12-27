@@ -602,16 +602,16 @@ def _confidence(center: np.ndarray, left_cm: np.ndarray, right_cm: np.ndarray,
     """High for a long piece of road of the right width with both borders in view.
 
     on_dashes: the path was found along the dashes. They show the middle also where the road is
-    wider than usual, so one border that is not too near is enough.
+    wider or narrower than usual, so one border that is not much too near is enough.
     """
     sides = np.stack([left_cm, right_cm])
     seen = np.isfinite(sides)
-    error = np.where(seen, sides, half_cm) - half_cm
     if on_dashes:
-        error = np.where(seen, np.maximum(-error, 0), MAX_WIDTH_ERROR_CM).min(0)
+        too_near = np.maximum(half_cm - WIDTH_TOLERANCE_CM - sides, 0)
+        error = np.where(seen, too_near, MAX_WIDTH_ERROR_CM).min(0)
         error[~seen.any(0)] = 0                      # no_wall already lowers the score there
     else:
-        error = np.abs(error).max(0)
+        error = np.abs(np.where(seen, sides, half_cm) - half_cm).max(0)
     one_wall = np.where(dash_seen, ONE_WALL_AND_DASH_SCORE, ONE_WALL_SCORE)
     no_wall = np.where(dash_seen, DASH_SCORE, 0.0)
     proof = np.where(seen.all(0), 1.0, np.where(seen.any(0), one_wall, no_wall))
