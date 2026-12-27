@@ -39,7 +39,8 @@ MIN_WALL_CM = 2.0
 MIN_MARK_PX = 12
 SHORTEST_DASH_CM = 0.9
 # The longest mark that is a dash for sure, by how many of its ends are inside the picture.
-LONGEST_DASH_CM = (0.0, 9.0, 13.0)
+LONGEST_DASH_CM = (0.0, 7.0, 13.0)
+MAX_DASH_GAP_CM = 5.0          # between the end of a dash and the start of the next one
 LONGEST_UNSURE_CM = 20.0       # a longer mark is a border for sure
 LONGEST_ALONE_CM = 5.5         # the longest dash in a picture without any border
 NEAR_BORDER = 1.6              # half lanes: a mark this near to a border is not the other border
@@ -257,10 +258,12 @@ def _sort_marks(ink: np.ndarray, roi: np.ndarray,
     unsure.sort(key=lambda numbered: -numbered[1].length_cm)
     while unsure:
         row = np.vstack([_ends(dash) for dash in dashes] or [np.empty((0, 2))])
-        i, mark = next(((i, mark) for i, mark in unsure if _goes_on(_ends(mark), row)), unsure[0])
+        i, mark = next(((i, mark) for i, mark in unsure
+                        if _goes_on(_ends(mark), row, MAX_DASH_GAP_CM)), unsure[0])
         unsure = [numbered for numbered in unsure if numbered[0] != i]
         long = mark.length_cm > LONGEST_DASH_CM[1]
-        if _goes_on(_ends(mark), row) and not (long and _is_beside(mark, row, half_lane_cm)) \
+        in_row = _goes_on(_ends(mark), row, MAX_DASH_GAP_CM)
+        if in_row and not (long and _is_beside(mark, row, half_lane_cm)) \
                 or not long and _is_beside(mark, borders, half_lane_cm):
             dashes.append(mark)
             number.append(i)
@@ -313,7 +316,7 @@ def _join_broken_walls(dashes: list[Dash], walls: np.ndarray) -> tuple[list[Dash
     return [dash for dash, _ in waiting], joined > 0
 
 
-def _goes_on(ends: np.ndarray, ink: np.ndarray) -> bool:
+def _goes_on(ends: np.ndarray, ink: np.ndarray, max_gap_cm: float = MAX_WALL_GAP_CM) -> bool:
     """Does the mark between these two ends point at other ink just past one of them?"""
     if len(ink) == 0:
         return False
@@ -321,7 +324,7 @@ def _goes_on(ends: np.ndarray, ink: np.ndarray) -> bool:
     distance = np.linalg.norm(away, axis=2)
     side, nearest = np.unravel_index(distance.argmin(), distance.shape)
     gap = distance[side, nearest]
-    if gap >= MAX_WALL_GAP_CM:
+    if gap >= max_gap_cm:
         return False
     outward = ends[side] - ends[1 - side]
     along = away[side, nearest] @ outward / max(np.linalg.norm(outward), 1e-6)
