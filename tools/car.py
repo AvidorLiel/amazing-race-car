@@ -252,14 +252,14 @@ def connect(config: LinkConfig, open_capture: Callable[[], Capture]
         yield link, stream
 
 
-def make_fake(config: LinkConfig) -> tuple[LinkConfig, FakeCar]:
+def make_fake(config: LinkConfig,
+              track: str = "tracks/pink_1.yaml") -> tuple[LinkConfig, FakeCar]:
     sim = load_config(SIM_CONFIG)
     k = sim.camera
     camera = replace(k, width_px=k.width_px // 2, height_px=k.height_px // 2, fx_px=k.fx_px / 2,
                      fy_px=k.fy_px / 2, cx_px=k.cx_px / 2, cy_px=k.cy_px / 2)
     local = replace(config, ip="127.0.0.1", port=0)
-    fake = FakeCar(Simulator(replace(sim, camera=camera),
-                             load_track("tracks/pink_1.yaml")), local)
+    fake = FakeCar(Simulator(replace(sim, camera=camera), load_track(track)), local)
     return replace(local, port=fake.address[1]), fake
 
 

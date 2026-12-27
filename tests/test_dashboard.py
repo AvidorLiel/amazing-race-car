@@ -7,6 +7,7 @@ import threading
 import time
 from dataclasses import replace
 
+import cv2
 import numpy as np
 import pytest
 
@@ -15,6 +16,7 @@ from src.car.link import CarLink, load_link_config
 from src.core.road import Road, SpeedPlan
 from src.recorder.run_recorder import Telemetry
 from src.web import hebrew
+from src.web.board import Board
 from src.web.drivers import HeldButtons, build_driver
 from src.web.laps import LapClock
 from src.web.permit import DrivePermit, SafeLink
@@ -238,7 +240,8 @@ class Desk:
         threading.Thread(target=self.server.serve_forever, args=(0.02,), daemon=True).start()
         self.seq = 0
 
-    def _open(self, source):
+    def _open(self, source, track):
+        self.track = track
         config, fake = make_fake(load_link_config(ROOT / "configs/real.yaml"))
         self.fake = fake
         receive, read = fake._receive, fake.read
@@ -257,7 +260,7 @@ class Desk:
 
         fake._receive, fake.read = spy, read_or_hang
         return Rig(config, fake.sim.config, lambda: fake,
-                   lambda: fake.sim.ground_truth().progress_cm, 100.0)
+                   lambda: fake.sim.ground_truth().progress_cm, 100.0, Board(fake.sim).draw)
 
     def request(self, method, path, body=None, headers=None):
         connection = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
@@ -285,6 +288,10 @@ class Desk:
 
     def speed(self):
         return self.commands[-1][2] if self.commands else 0.0
+
+    def saved(self):
+        """The drives of this test. The page also lists the races of the project."""
+        return [run for run in self.session.runs() if (self.runs / run["name"]).exists()]
 
     def close(self):
         self.broken.clear()
@@ -399,7 +406,7 @@ def test_the_run_is_saved_from_go_to_stop(desk):
         desk.post("go")
         wait_until(lambda: desk.fake.sim.ground_truth().progress_cm > 5)
         desk.post("stop")
-    [run] = wait_until(lambda: desk.session.runs())
+    [run] = wait_until(lambda: desk.saved())
     with open(desk.runs / run["name"] / "commands.csv") as file:
         speeds = [int(row["speed"]) for row in csv.DictReader(file)]
     assert len(speeds) > 5 and all(speeds[:-1])  # STOP may already be in the last one
@@ -600,6 +607,63 @@ def test_stop_ends_a_tool(desk):
     assert desk.state()["reason"] == "stop"
 
 
+def jpeg_size(jpeg):
+    return cv2.imdecode(np.frombuffer(jpeg, np.uint8), cv2.IMREAD_COLOR).shape[:2]
+
+
+def test_the_page_shows_the_whole_simulated_board(desk):
+    assert desk.request("GET", "/video?view=board&token=good-token")[0] == 404
+    assert desk.post("connect", source="sim", track="white_1")[0] == 200
+    wait_until(lambda: desk.state()["phase"] == "ready")
+    assert desk.track == "white_1" and desk.state()["track"] == "white_1"
+    assert desk.state()["board"]
+    number, still = desk.session.feed.next_jpeg("board", 0, 3.0)
+    assert jpeg_size(still) != jpeg_size(desk.session.feed.next_jpeg("overlay", 0, 3.0)[1])
+    with Heart(desk):
+        desk.post("go")
+        wait_until(lambda: desk.fake.sim.ground_truth().progress_cm > 5)
+        assert desk.session.feed.next_jpeg("board", number, 3.0)[1] != still
+    desk.post("disconnect")
+    wait_until(lambda: desk.state()["phase"] == "idle")
+    assert not desk.state()["board"]
+
+
+def test_a_real_car_has_no_board(desk):
+    desk.connect()
+    desk.session.feed.board = None  # as with the real car: nobody knows where it is
+    assert not desk.state()["board"]
+    assert desk.request("GET", "/video?view=board&token=good-token")[0] == 404
+
+
+def test_saved_drives_can_be_watched_but_not_while_driving(desk):
+    desk.connect()
+    with Heart(desk):
+        desk.post("go")
+        wait_until(lambda: desk.fake.sim.ground_truth().progress_cm > 5)
+        desk.post("stop")
+    [run] = wait_until(lambda: desk.saved())
+    link = f"/picture?token=good-token&run={run['name']}&file=overlay.mp4&at="
+    status, jpeg = desk.request("GET", link + "0.2")
+    assert status == 200 and jpeg_size(jpeg) == (360, 640)
+    for bad in ("nan", "-1", "soon", ""):
+        assert desk.request("GET", link + bad)[0] == 400
+    assert desk.request("GET", link.replace("overlay.mp4", "commands.csv") + "0")[0] == 404
+    assert desk.request("GET", link.replace(run["name"], "..") + "0")[0] == 404
+    assert desk.request("GET", link.replace("good", "bad") + "0")[0] == 403
+    with Heart(desk):
+        desk.post("go")
+        wait_until(lambda: desk.speed() > 0)
+        status, answer = desk.request("GET", link + "0.2")
+        assert (status, json.loads(answer)["error"]) == (409, "driving")
+
+
+def test_the_races_of_the_project_are_in_the_list(desk):
+    names = [run["name"] for run in json.loads(desk.request("GET", "/runs?token=good-token")[1])]
+    assert "real-car-1" in names
+    link = "/picture?token=good-token&run=real-car-1&file=overlay-floor-only.mp4&at=20"
+    assert desk.request("GET", link)[0] == 200
+
+
 def test_bad_values_are_refused(desk):
     for change in ({"mode": "fly", "limit": 20}, {"mode": "lane", "limit": 101},
                    {"mode": "lane", "limit": 0}, {"mode": "lane", "limit": "fast"},
@@ -607,6 +671,8 @@ def test_bad_values_are_refused(desk):
         assert desk.post("choose", **change)[0] == 400
     assert desk.post("go")[1]["error"] == "not_ready"
     assert desk.post("connect", source="plane")[0] == 400
+    for track in ("../configs/sim", "", 3, None):
+        assert desk.post("connect", source="sim", track=track)[0] == 400
 
 
 def test_practice_mode_never_opens_the_real_car(tmp_path, monkeypatch):

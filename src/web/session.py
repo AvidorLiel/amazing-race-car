@@ -1,12 +1,15 @@
 """One connection to a car, controlled from the web page. The page's buttons call this."""
 from __future__ import annotations
 
+import math
 import threading
 import time
 from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass
 from pathlib import Path
+
+import numpy as np
 
 from src.car.camera_stream import CameraStream, Capture, VideoLostError, open_car_video
 from src.car.link import CarLink, LinkConfig, load_link_config, only_program
@@ -15,16 +18,20 @@ from src.control.lane_driver import LaneDriver
 from src.core.config import SimConfig, as_real_car, load_config
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.track import load_track
+from src.web.board import Board
 from src.web.drivers import DRIVER_CONFIG, MODES, RACE_CONFIG, HeldButtons, build_driver
 from src.web.guided import TOOLS, Questions, ToolStopped, ToolStream, link_settings, run_tool
 from src.web.laps import LapClock
 from src.web.permit import DrivePermit, SafeLink
-from src.web.runs import list_runs
+from src.web.player import Player
+from src.web.runs import find_run_file, list_runs
 from src.web.video import VideoFeed
 from src.web.window import STILL, WebWindow
 from tools.car import FIRST_FRAME_S, LINK_CONFIG, SIM_CONFIG, make_fake
 
 SOURCES = ("sim", "car")
+TRACKS = ("white_1", "pink_1", "pink_2")  # boards of the simulator. The first one is the default
+RACES = Path("docs/races")                # the best races, saved in the repository
 START_LIMIT_PCT = 30.0
 
 
@@ -41,17 +48,19 @@ class Rig:
     open_capture: Callable[[], Capture]
     progress_cm: Callable[[], float] | None = None  # only the simulator knows these two
     lap_cm: float | None = None
+    board: Callable[[], np.ndarray] | None = None
 
 
-def open_rig(source: str) -> Rig:
+def open_rig(source: str, track: str = TRACKS[0]) -> Rig:
     config = load_link_config(LINK_CONFIG)
     if source == "car":
         return Rig(config, as_real_car(load_config(SIM_CONFIG), LINK_CONFIG),
                    lambda: open_car_video(config))
-    config, fake = make_fake(config)
+    path = f"tracks/{track}.yaml"
+    config, fake = make_fake(config, path)
     return Rig(config, fake.sim.config, lambda: fake,
-               lambda: fake.sim.ground_truth().progress_cm,
-               load_track("tracks/pink_1.yaml").length_cm)
+               lambda: fake.sim.ground_truth().progress_cm, load_track(path).length_cm,
+               Board(fake.sim).draw)
 
 
 class CarSession:
@@ -62,7 +71,7 @@ class CarSession:
     """
 
     def __init__(self, runs_root: Path = Path("runs"), only_sim: bool = False,
-                 open_rig: Callable[[str], Rig] = open_rig,
+                 open_rig: Callable[[str, str], Rig] = open_rig,
                  make_driver: Callable[..., LaneDriver] = build_driver) -> None:
         self._runs_root, self._only_sim = runs_root, only_sim
         self._open_rig, self._make_driver = open_rig, make_driver
@@ -76,6 +85,8 @@ class CarSession:
         self._newest: dict[str, int] = {}  # page -> number of its last driving request
         self._max_pct = load_link_config(LINK_CONFIG).max_speed_pct
         self._phase, self._source, self._mode = "idle", "", "race"
+        self._track = TRACKS[0]
+        self._player = Player()
         self._limit = min(START_LIMIT_PCT, self._max_pct)
         self._error, self._detail, self._result = "", "", None
         self._laps = LapClock(None)
@@ -83,20 +94,21 @@ class CarSession:
 
     # What the buttons do
 
-    def connect(self, source: str) -> None:
-        if source not in SOURCES:
-            raise ValueError("source")
+    def connect(self, source: str, track: str = TRACKS[0]) -> None:
+        if source not in SOURCES or track not in TRACKS:
+            raise ValueError("source or track")
         if self._only_sim and source != "sim":
             raise Refused("only_sim")
         with self._lock:
             if self._phase != "idle":
                 raise Refused("busy")
-            self._phase, self._source = "connecting", source
+            self._phase, self._source, self._track = "connecting", source, track
             self._error, self._detail, self._result = "", "", None
             self._laps = LapClock(None)
             self._leaving.clear()
             # Not a daemon: Python waits for it at exit, so the car always gets its stop.
-            self._thread = threading.Thread(target=self._run, args=(source,), name="car-session")
+            self._thread = threading.Thread(target=self._run, args=(source, track),
+                                            name="car-session")
             self._thread.start()
 
     def disconnect(self) -> None:
@@ -114,6 +126,7 @@ class CarSession:
         if self._thread:
             self._thread.join()
         self.feed.close()
+        self._player.close()
 
     def choose(self, mode: str, limit: float) -> None:
         if mode not in MODES or type(limit) not in (int, float) or not 0 < limit <= self._max_pct:
@@ -184,14 +197,24 @@ class CarSession:
             raise Refused("old_question")
 
     def runs(self) -> list[dict]:
-        """Only complete ones."""
+        """Only complete ones, and after them the races of the project."""
         window = self._window
         unfinished = set(window.unfinished) if window else set()
-        return [run for run in list_runs(self._runs_root) if run["name"] not in unfinished]
+        return [run for run in list_runs(self._runs_root) + list_runs(RACES)
+                if run["name"] not in unfinished]
 
-    @property
-    def runs_root(self) -> Path:
-        return self._runs_root
+    def find_file(self, run: str, file: str) -> Path | None:
+        return find_run_file(self._runs_root, run, file) or find_run_file(RACES, run, file)
+
+    def picture(self, run: str, file: str, at_s: float) -> bytes | None:
+        """One moment of a saved drive. Not while driving: the car needs this computer."""
+        if not 0 <= at_s < math.inf:
+            raise ValueError("time")
+        if self.permit.number():
+            self._player.close()
+            raise Refused("driving")
+        path = self.find_file(run, file)
+        return self._player.picture(path, at_s) if path and path.suffix == ".mp4" else None
 
     def state(self, page: str) -> dict:
         """Everything the page shows, ready for JSON."""
@@ -204,6 +227,7 @@ class CarSession:
         return {
             **STILL, **(window.status if window else {}), "phase": phase,
             "source": self._source, "only_sim": self._only_sim, "driver": self._mode,
+            "track": self._track, "board": self.feed.board is not None,
             "limit": self._limit, "max_limit": self._max_pct,
             "pilot": moving and self.permit.pilot == page, "reason": self.permit.reason,
             "video": bool(window and window.video),
@@ -229,9 +253,10 @@ class CarSession:
             raise Refused("late")
         self._newest[page] = seq
 
-    def _run(self, source: str) -> None:
+    def _run(self, source: str, track: str) -> None:
         try:
-            rig = self._open_rig(source)
+            rig = self._open_rig(source, track)
+            self.feed.board = rig.board
             with only_program() if source == "car" else nullcontext(), \
                     CameraStream(rig.open_capture, rig.config.fps,
                                  rig.config.video_timeout_s) as stream:
@@ -246,6 +271,7 @@ class CarSession:
         finally:
             self.permit.revoke("ended")
             self.feed.publish(None)
+            self.feed.board = None
             with self._lock:
                 self._window = self._link = self._questions = None
                 self._phase, self._tool = "idle", ""

@@ -1,6 +1,6 @@
 # Dashboard
 
-One web page that connects, drives, tests and shows everything. Do the
+One web page that connects, drives, tests and shows everything: the simulator, the real car, and the saved races. Do the
 [setup](simulator.md) first. Commands start with `python`.
 
 ![The page on a computer and on a phone, with the simulated car](media/dashboard.jpg)
@@ -16,7 +16,7 @@ The page itself needs no internet. Ctrl+C in the terminal stops the car and ends
 
 ## Driving
 
-1. Choose the car, who drives, and the highest speed. Then press "התחברות".
+1. Choose the car, who drives, and the highest speed. For the simulated car, choose a board too. Then press "התחברות".
 2. Check that the picture moves and the road is marked. Press "סע" (go).
 3. "עצור" (stop) or SPACE stops the car, from any page that is open.
 
@@ -32,6 +32,21 @@ the real car nobody knows that, so press "סיום הקפה" each time it passes
 "בדיקות" runs the same tests as `tools.car` (check, motor, latency). They only show a suggested
 value. You write it into the config file yourself.
 
+## The simulator on the page
+
+With the simulated car, the page shows the camera and also the **whole board from above**, with the car on it. The blue line is where
+the car drove. The driver never gets this picture: it knows only what the camera sees. With the real car there is no such
+picture, because nobody knows where the car is.
+
+Boards: our white one, and the two pink ones (`tracks/`). This car turns in 20 cm, tighter than ours. For a car
+that turns like ours, use `tools.sim_race --our-car`.
+
+## Saved drives
+
+"המירוצים שלנו" are the recorded races of this repository ([docs/races](races)). Below them are the drives saved on this computer. "צפייה" plays the
+video in the page, with its true times: every picture is shown when it was really taken, by `commands.csv`. The page refuses to play
+while the car drives, because the car needs the computer.
+
 ## What stops the car
 
 - STOP. The zero is sent from the request itself, it does not wait for the driving loop.
@@ -45,8 +60,8 @@ If the computer itself loses the car's Wi-Fi, no stop can arrive. See [real-car.
 ## What was tried
 
 On 27 December, in a real browser (Chromium), with the simulated car: a screen of a computer and one of a phone.
-Connect, "סע", 26 seconds of driving, "עצור", and the recording in the list. No errors in the page. The page showed speed 0
-within half a second of pressing "עצור". **With the real car and a real phone it was not tried yet.**
+Connect, "סע", driving, "עצור", and the recording in the list, on the white board and on `pink_1`. Watching a race, pausing it and moving
+its slider. No errors in the page. The page showed speed 0 within half a second of pressing "עצור". **With the real car and a real phone it was not tried yet.**
 
 ## Phone: read before relying on it
 
@@ -64,7 +79,8 @@ within half a second of pressing "עצור". **With the real car and a real phon
 
 ## Good to know
 
-- Videos are `mp4v`. Most browsers do not play that, so download them and open them in a player.
+- Videos are `mp4v`. Most browsers do not play that, so the program opens the file and sends the page single pictures.
+  A video that you download opens in a video player.
 - One recording is saved for each drive, from "סע" to stop, in `runs/<time>/`.
 - Only one connection at a time. Do not run `tools.car` next to the dashboard.
 
@@ -73,4 +89,5 @@ within half a second of pressing "עצור". **With the real car and a real phon
 `src/car/session.py` still does the driving, unchanged. `WebWindow` takes the place of the desktop
 window and gives the loop its keys (G, SPACE, Q). `SafeLink` sits between the loop and the car and
 lets speed through only while `DrivePermit` is valid. `VideoFeed` makes JPEGs in its own thread from
-the newest picture only, so a slow phone cannot delay driving.
+the newest picture only, so a slow phone cannot delay driving. `Board` draws the simulated board, in the same thread. `Player` opens
+a saved video and gives the picture of the moment that the page asks for.

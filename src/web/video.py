@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import cv2
@@ -15,7 +16,7 @@ import numpy as np
 from src.core.road import Road
 from src.perception.bev import BirdsEyeView
 
-VIEWS = ("overlay", "raw", "road")
+VIEWS = ("overlay", "raw", "road", "board")
 WIDTH_PX, QUALITY, MAX_FPS = 640, 70, 15
 WATCHED_S = 2.0  # a view that nobody asked for this long is not encoded
 GREEN, YELLOW, WHITE = (90, 200, 60), (0, 255, 255), (255, 255, 255)
@@ -38,6 +39,7 @@ class VideoFeed:
         self._jpegs: dict[str, tuple[int, bytes]] = {}
         self._asked_s: dict[str, float] = {}
         self._closed = False
+        self.board: Callable[[], np.ndarray] | None = None  # draws the simulated board
         self._thread = threading.Thread(target=self._encode_all, name="jpeg", daemon=True)
         self._thread.start()
 
@@ -76,8 +78,9 @@ class VideoFeed:
                 if self._closed:
                     return
                 number, snapshot, views = self._number, self._snapshot, self._waiting()
+                board = self.board
             start_s = time.monotonic()
-            jpegs = {view: (number, to_jpeg(snapshot, view)) for view in views}
+            jpegs = {view: (number, to_jpeg(snapshot, view, board)) for view in views}
             with self._news:
                 if self._snapshot is not None:
                     self._jpegs.update(jpegs)
@@ -93,11 +96,16 @@ class VideoFeed:
                 and self._jpegs.get(view, (0,))[0] < self._number]
 
 
-def to_jpeg(snapshot: Snapshot, view: str) -> bytes:
+def to_jpeg(snapshot: Snapshot, view: str,
+            board: Callable[[], np.ndarray] | None = None) -> bytes:
     try:
-        image = draw(snapshot, view)
+        image = board() if view == "board" and board else draw(snapshot, view)
     except Exception:  # noqa: BLE001 - a drawing problem must not cost us the video
         image = snapshot.picture
+    return encode(image)
+
+
+def encode(image: np.ndarray) -> bytes:
     if image.shape[1] > WIDTH_PX:
         height = round(image.shape[0] * WIDTH_PX / image.shape[1])
         image = cv2.resize(image, (WIDTH_PX, height), interpolation=cv2.INTER_AREA)

@@ -60,6 +60,12 @@ input[type=range] { width: 100%; height: 36px; accent-color: var(--blue); margin
 #screen img { position: absolute; inset: 0;
   width: 100%; height: 100%; object-fit: contain; display: block; }
 #views { margin-top: 10px; }
+#board, #film { width: 100%; display: block; border-radius: 8px; background: #1b2027; }
+#board { min-height: 120px; }
+#film { min-height: 90px; }
+.film { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
+.film input { flex: 1 0 100%; direction: ltr; }
+.film .num { flex: 1; text-align: center; }
 
 #pads { padding-bottom: 12px;
   display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; direction: ltr; }
@@ -94,9 +100,10 @@ details p { margin: 0 0 10px; }
 details .plain { margin-bottom: 14px; }
 #result { background: #eaf1fb; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
 #result p { margin: 4px 0; overflow-wrap: anywhere; }
-#runs { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; }
-#runs li { border-top: 1px solid var(--line); padding: 8px 0; }
-#runs a { display: inline-block; padding: 8px 0; margin-inline-end: 18px; color: var(--blue);
+.runs { list-style: none; margin: 0 0 14px; padding: 0; max-height: 330px; overflow-y: auto; }
+.runs li { border-top: 1px solid var(--line); padding: 8px 0; }
+.runs .plain { margin: 6px 0 2px; margin-inline-end: 14px; }
+.runs a { display: inline-block; padding: 8px 0; margin-inline-end: 14px; color: var(--blue);
   font-weight: 600; }
 
 footer { position: fixed; inset: auto 0 0; background: var(--card); z-index: 2;
@@ -115,6 +122,12 @@ footer > * { max-width: 1216px; margin: auto; }
 #stop:active { background: #8f0013; }
 #stop small { display: none; font-size: 16px; font-weight: 600; }
 
+@media (max-width: 899px) {   /* one column: the board comes right under the camera */
+  .column { display: contents; }
+  #board-card { order: 1; }
+  #gauges { order: 2; }
+  .column:last-child > :not(#board-card) { order: 3; }
+}
 @media (min-width: 900px) {
   main { grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); }
   .status { grid-template-columns: 1fr 1fr; display: grid; gap: 0 24px; }
@@ -145,6 +158,15 @@ footer > * { max-width: 1216px; margin: auto; }
         <button data-view="road">מלמעלה</button>
       </div>
     </section>
+    <section class="card" id="film-card" hidden>
+      <h2 id="film-title"></h2>
+      <img id="film" alt="נסיעה שמורה">
+      <div class="film">
+        <input id="film-at" type="range" min="0" step="0.1" aria-label="מקום בסרטון">
+        <button id="film-play" class="plain"></button>
+        <span id="film-time" class="num"></span>
+        <button id="film-close" class="plain">סגירה</button></div>
+    </section>
     <section class="card status" id="gauges" hidden>
       <div class="bar"><div class="label">הגה <span id="wheel" class="num"></span></div>
         <div class="track"><i id="wheel-bar"></i><b style="left:50%"></b></div>
@@ -163,6 +185,11 @@ footer > * { max-width: 1216px; margin: auto; }
   </div>
 
   <div class="column">
+    <section class="card" id="board-card" hidden>
+      <h2>הסימולטור מלמעלה</h2>
+      <img id="board" alt="הלוח כולו, עם המכונית">
+      <p class="note">הקו הכחול הוא הדרך שהמכונית נסעה. הנהג לא רואה את המפה הזו, רק את המצלמה.</p>
+    </section>
     <section class="card" id="plan-card" hidden>
       <h2>מהירות מתוכננת לשניות הקרובות</h2>
       <canvas id="plan" role="img" aria-label="גרף המהירות המתוכננת"></canvas>
@@ -180,6 +207,12 @@ footer > * { max-width: 1216px; margin: auto; }
           <button data-source="sim">מדומה (תרגול)</button>
           <button data-source="car">אמיתית</button></div>
         <p class="note" id="source-note"></p></div>
+      <div class="field" id="track-field"><div class="label">לוח</div>
+        <div id="tracks" class="choice" role="group" aria-label="לוח">
+          <button data-track="white_1">לבן</button>
+          <button data-track="pink_1">ורוד 1</button>
+          <button data-track="pink_2">ורוד 2</button></div>
+        <p class="note" id="track-note"></p></div>
       <div class="field"><div class="label">מי נוהג</div>
         <div id="modes" class="choice" role="group" aria-label="מי נוהג">
           <button data-mode="race">מירוץ</button>
@@ -208,9 +241,11 @@ footer > * { max-width: 1216px; margin: auto; }
         <button class="plain" data-tool="latency">התחלת המדידה</button></details>
     </section>
     <section class="card">
-      <h2>נסיעות שמורות</h2>
-      <p class="note">את הסרטונים צריך להוריד ולפתוח בנגן וידאו. רוב הדפדפנים לא מנגנים אותם.</p>
-      <ul id="runs"></ul>
+      <h2>המירוצים שלנו</h2>
+      <ul id="races" class="runs"></ul>
+      <h2>נסיעות שמורות במחשב הזה</h2>
+      <ul id="runs" class="runs"></ul>
+      <p class="note">אפשר לצפות כאן רק כשהמכונית עומדת. סרטון שהורדתם פותחים בנגן וידאו.</p>
     </section>
   </div>
 </main>
@@ -256,8 +291,21 @@ const MODE_NOTES = {race: "רואה את אזור הכביש ומתכנן מתי
   lane: "עוקב אחרי הקו המקווקו באמצע, במהירות קבועה.",
   manual: "אתם נוהגים. המכונית נוסעת רק כל עוד לוחצים על גז."};
 
+const TRACKS = {white_1: "הלוח הלבן שלנו. הקפה: 328 ס״מ.",
+  pink_1: "הלוח הוורוד עם שתי פניות הפרסה. הקפה: 310 ס״מ.",
+  pink_2: "הלוח הוורוד עם הצד הגלי. הקפה: 250 ס״מ."};
+const RACES = {   // in docs/races, in this order
+  "real-car-1": "המכונית האמיתית, לוח לבן: 9 הקפות ברצף, 5 מהן בדקה הראשונה",
+  "real-car-3": "המכונית האמיתית, לוח לבן: 12 הקפות ברצף",
+  "real-car-4": "המכונית האמיתית, לוח ורוד: 8 הקפות ברצף",
+  "real-car-2": "המכונית האמיתית, לוח לבן: 5 הקפות ברצף",
+  "simulation": "הסימולטור: דקה על לוח ורוד 1",
+  "simulation-our-car": "הסימולטור, עם המידות של המכונית שלנו"};
+const FILES = {"overlay-floor-only.mp4": "וידאו עם סימונים", "overlay.mp4": "וידאו עם סימונים",
+  "raw.mp4": "וידאו", "commands.csv": "פקודות", "telemetry.csv": "נתונים"};
+
 let state = {phase: "idle", laps: []};
-let source = "sim", view = "overlay";
+let source = "sim", track = "white_1", view = "overlay";
 let seq = 0, shownSeq = 0, driveSeq = 0;
 let wantDrive = false;   // only while true do heartbeats keep the car moving
 let receivedMs = 0, refusal = "", lostSince = 0;
@@ -370,32 +418,95 @@ for (const [target, name] of [[document, "visibilitychange"], [window, "pagehide
 $("stop").addEventListener("pointerdown", stop);   // on touch, before the finger is lifted
 $("stop").addEventListener("click", stop);
 $("go").onclick = () => start("go");
-$("connect").onclick = () => ask("connect", {source});
+$("connect").onclick = () => ask("connect", {source, track});
 $("disconnect").onclick = () => { wantDrive = false; ask("disconnect"); };
 $("lap").onclick = () => ask("lap");
 for (const b of all("[data-tool]")) b.onclick = () => start("tool", {name: b.dataset.tool});
 for (const b of all("[data-source]")) b.onclick = () => { source = b.dataset.source; render(); };
+for (const b of all("[data-track]")) b.onclick = () => { track = b.dataset.track; render(); };
 for (const b of all("[data-mode]"))
   b.onclick = () => ask("choose", {mode: b.dataset.mode, limit: +$("limit").value});
 $("limit").oninput = () => { $("limit-text").textContent = $("limit").value + "%"; };
 $("limit").onchange = () => ask("choose", {mode: state.driver, limit: +$("limit").value});
 for (const b of all("[data-view]")) b.onclick = () => { view = b.dataset.view; showVideo(); };
 
-/* Video */
-let playing = "";
+/* Live pictures: the camera, and the board of the simulator */
+const playing = {video: "", board: ""};
+function play(id, wanted) {
+  if (wanted === playing[id]) return;
+  playing[id] = wanted;
+  $(id).hidden = !wanted;
+  if (wanted) $(id).src = link("/video", `&view=${wanted}&t=${Date.now()}`);
+  else $(id).removeAttribute("src");
+}
 function showVideo() {
   const live = ["ready", "driving", "tool"].includes(state.phase);
-  const wanted = live ? view : "";
   for (const b of all("[data-view]"))
     b.setAttribute("aria-pressed", b.dataset.view === view);
-  if (wanted === playing) return;
-  playing = wanted;
-  $("video").hidden = !live;
   $("blank").hidden = live;
-  if (live) $("video").src = link("/video", `&view=${view}&t=${Date.now()}`);
-  else $("video").removeAttribute("src");
+  $("board-card").hidden = !live || !state.board;
+  play("video", live ? view : "");
+  play("board", live && state.board ? "board" : "");
 }
-$("video").onerror = () => setTimeout(() => { playing = ""; showVideo(); }, 700);
+for (const id in playing)
+  $(id).onerror = () => setTimeout(() => { playing[id] = ""; showVideo(); }, 700);
+
+/* Saved drives. Browsers do not play these files, so the program sends the picture of each moment */
+let film = null, rolling = false;   // film: {run, file, seconds, at, shown, playing}
+async function roll() {
+  if (rolling) return;
+  rolling = true;
+  let before = performance.now();
+  while (film && (film.playing || film.at !== film.shown)) {
+    const it = film, now = performance.now();
+    if (it.playing) it.at = Math.min(it.seconds, it.at + (now - before) / 1000);
+    before = now;
+    const at = it.at;
+    try {
+      const answer = await fetch(link("/picture",
+        `&run=${encodeURIComponent(it.run)}&file=${it.file}&at=${at.toFixed(2)}`));
+      if (!answer.ok) throw new Error((await answer.json()).error);
+      const old = $("film").src;
+      $("film").src = URL.createObjectURL(await answer.blob());
+      URL.revokeObjectURL(old);
+    } catch (problem) {
+      it.playing = false;
+      refusal = ERRORS[problem.message] || "אי אפשר לפתוח את הסרטון. נסו להוריד אותו.";
+      render();
+    }
+    it.shown = at;
+    if (at >= it.seconds) it.playing = false;
+    showFilmBar();
+    await new Promise(done => setTimeout(done, Math.max(5, now + 40 - performance.now())));
+  }
+  rolling = false;
+}
+function showFilmBar() {
+  $("film-card").hidden = !film;
+  if (!film) return;
+  const clock = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+  $("film-play").textContent = film.playing ? "השהיה" : film.at >= film.seconds ? "מההתחלה" : "המשך";
+  $("film-at").value = film.at;
+  $("film-time").textContent = `${clock(film.at)} / ${clock(film.seconds)}`;
+}
+function openFilm(title, run, file, seconds) {
+  refusal = "";
+  film = {run, file, seconds, at: 0, shown: -1, playing: true};
+  $("film-title").textContent = title;
+  $("film-at").max = seconds;
+  showFilmBar();
+  render();
+  $("film-card").scrollIntoView({block: "center"});
+  roll();
+}
+$("film-play").onclick = () => {
+  if (film.at >= film.seconds) film.at = 0;
+  film.playing = !film.playing;
+  showFilmBar();
+  roll();
+};
+$("film-at").oninput = () => { film.at = +$("film-at").value; showFilmBar(); roll(); };
+$("film-close").onclick = () => { film = null; showFilmBar(); };
 
 /* Drawing the state */
 function accept(news) {
@@ -404,10 +515,14 @@ function accept(news) {
   receivedMs = performance.now();
   if (before.max_limit === undefined) {
     $("limit").max = news.max_limit;
-    if (news.source) source = news.source;
+    if (news.source) [source, track] = [news.source, news.track];
   }
   if (document.activeElement !== $("limit") || before.limit !== news.limit)
     $("limit").value = news.limit;
+  if (["driving", "tool"].includes(news.phase) && film) {   // the car needs the computer
+    film = null;
+    showFilmBar();
+  }
   if (news.phase === "driving" && before.phase !== "driving") {
     refusal = "";
     scrollTo(0, 0);
@@ -449,7 +564,7 @@ function render() {
   $("disconnect").hidden = !live && phase !== "connecting";
   $("connect").hidden = phase !== "idle";
   if (state.only_sim) source = "sim";
-  if (phase !== "idle" && state.source) source = state.source;
+  if (phase !== "idle" && state.source) [source, track] = [state.source, state.track];
   for (const b of all("[data-source]")) {
     b.setAttribute("aria-pressed", b.dataset.source === source);
     b.disabled = phase !== "idle" || (state.only_sim && b.dataset.source === "car");
@@ -457,6 +572,12 @@ function render() {
   $("source-note").textContent = state.only_sim ? ERRORS.only_sim : source === "car" ?
     "לפני ההתחברות: המחשב ב-Wi-Fi של המכונית, והאפליקציה בטלפון סגורה." :
     "מכונית מדומה על מסלול מדומה. שום דבר לא זז באמת.";
+  $("track-field").hidden = source !== "sim";
+  $("track-note").textContent = TRACKS[track];
+  for (const b of all("[data-track]")) {
+    b.setAttribute("aria-pressed", b.dataset.track === track);
+    b.disabled = phase !== "idle";
+  }
   for (const b of all("[data-mode]")) {
     b.setAttribute("aria-pressed", b.dataset.mode === state.driver);
     b.disabled = !still;
@@ -586,29 +707,38 @@ function drawPlan({time_s: times, speed_cm_s: speeds}) {
   pen.restore();
 }
 
+function runRow(run) {
+  const row = element("li", "");
+  const [, y, m, d, hour, minute] =
+    run.name.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/) || [];
+  const title = RACES[run.name] || (y ? `${d}.${m}.${y} ${hour}:${minute}` : run.name);
+  row.append(element("strong", `${title} · ${Math.round(run.seconds)} שניות`), element("br", ""));
+  const video = Object.keys(FILES).find(file => file.startsWith("overlay") && file in run.files);
+  if (video) {
+    const button = element("button", "צפייה");
+    button.className = "plain";
+    button.onclick = () => openFilm(title, run.name, video, run.seconds);
+    row.append(button);
+  }
+  for (const [file, bytes] of Object.entries(run.files)) {
+    const size = bytes > 1e5 ? ` (${(bytes / 1e6).toFixed(1)} מ״ב)` : "";
+    const anchor = element("a", FILES[file] + size);
+    anchor.href = link(`/runs/${run.name}/${file}`);
+    anchor.download = "";
+    row.append(anchor);
+  }
+  return row;
+}
+
 async function loadRuns() {
   try {
     const answer = await fetch(link("/runs"));
     if (!answer.ok) return;
-    const NAMES = {"raw.mp4": "וידאו", "overlay.mp4": "וידאו עם סימונים",
-      "commands.csv": "פקודות", "telemetry.csv": "נתונים"};
-    const rows = (await answer.json()).map(run => {
-      const row = element("li", "");
-      const [, y, m, d, hour, minute] =
-        run.name.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/) || [];
-      const when = y ? `${d}.${m}.${y} ${hour}:${minute}` : run.name;
-      row.append(element("strong", `${when} · ${Math.round(run.seconds)} שניות`),
-        element("br", ""));
-      for (const [file, bytes] of Object.entries(run.files)) {
-        const size = bytes > 1e5 ? ` (${(bytes / 1e6).toFixed(1)} מ״ב)` : "";
-        const anchor = element("a", NAMES[file] + size);
-        anchor.href = link(`/runs/${run.name}/${file}`);
-        anchor.download = "";
-        row.append(anchor);
-      }
-      return row;
-    });
-    $("runs").replaceChildren(...(rows.length ? rows : [element("li", "אין עדיין נסיעות.")]));
+    const runs = await answer.json(), order = Object.keys(RACES);
+    const mine = runs.filter(run => !RACES[run.name]).map(runRow);
+    $("runs").replaceChildren(...(mine.length ? mine : [element("li", "אין עדיין נסיעות.")]));
+    $("races").replaceChildren(...runs.filter(run => RACES[run.name])
+      .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)).map(runRow));
   } catch { /* the next change of phase tries again */ }
 }
 

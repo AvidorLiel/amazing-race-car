@@ -13,8 +13,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from src.web.runs import find_run_file
-from src.web.session import CarSession, Refused
+from src.web.session import TRACKS, CarSession, Refused
 from src.web.video import VIEWS
 
 PAGE = Path(__file__).parent / "static" / "page.html"
@@ -60,8 +59,10 @@ class Handler(BaseHTTPRequestHandler):
         if url.path == "/runs":
             return self._send_json(200, self.server.session.runs())
         if len(parts) == 4 and parts[1] == "runs":
-            return self._send_file(find_run_file(self.server.session.runs_root,
-                                                 unquote(parts[2]), unquote(parts[3])))
+            return self._send_file(self.server.session.find_file(unquote(parts[2]),
+                                                                 unquote(parts[3])))
+        if url.path == "/picture":
+            return self._send_picture(*(query.get(name, [""])[0] for name in ("run", "file", "at")))
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802
@@ -123,11 +124,23 @@ class Handler(BaseHTTPRequestHandler):
                 "Content-Disposition": f'attachment; filename="{path.parent.name}-{path.name}"'})
             shutil.copyfileobj(file, self.wfile)
 
+    def _send_picture(self, run: str, file: str, at: str) -> None:
+        """One moment of a saved drive. The page asks again and again, and that is the film."""
+        try:
+            jpeg = self.server.session.picture(run, file, float(at))
+        except Refused as problem:
+            return self._send_json(409, {"error": str(problem)})
+        except ValueError:
+            return self._send_json(400, {"error": "bad_request"})
+        if jpeg is None:
+            return self._send_json(404, {"error": "not_found"})
+        self._send(200, "image/jpeg", jpeg)
+
     def _send_video(self, view: str) -> None:
         """Pictures one after the other, always the newest one."""
         feed = self.server.session.feed
         self.close_connection = True
-        if view not in VIEWS or not feed.live:
+        if view not in VIEWS or not feed.live or view == "board" and feed.board is None:
             return self._send_json(404, {"error": "no_video"})
         self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, VIDEO_BUFFER_BYTES)
         self._send_head(200, "multipart/x-mixed-replace; boundary=picture",
@@ -148,7 +161,8 @@ class Handler(BaseHTTPRequestHandler):
 
 # Every action the page may ask for. Names that are not here do not exist.
 ACTIONS: dict[str, Callable[[CarSession, str, dict], None]] = {
-    "connect": lambda session, page, data: session.connect(data["source"]),
+    "connect": lambda session, page, data: session.connect(data["source"],
+                                                           data.get("track", TRACKS[0])),
     "disconnect": lambda session, page, data: session.disconnect(),
     "choose": lambda session, page, data: session.choose(data["mode"], data["limit"]),
     "go": lambda session, page, data: session.go(page, int(data["seq"])),
