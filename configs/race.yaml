@@ -31,4 +31,6 @@ race:
   # When the video is cut (how long until the car stops is video_timeout_s in real.yaml)
   blind_full_speed_s: 0.3    # [estimated] go on as planned this long, then slow down
   blind_pct: 30.0            # [estimated] speed % after that, just enough to keep moving
-  blind_stop_s: 1.0          # [estimated] stop after this, and drive on when a good picture comes
+  blind_stop_s: 0.35         # then stop, and drive on when the new pictures show the car standing.
+                             # With the bad video of 27 December in the simulator: 1.0 left the road
+                             # 14 times in 6 races, 0.5 12 times, 0.35 10 times

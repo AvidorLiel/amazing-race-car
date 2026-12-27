@@ -71,5 +71,5 @@ def test_broken_pictures_do_not_push_our_car_off_the_road(config, monkeypatch):
     good = drive()
     assert (good.lane_exits, good.backed_up) == (0, 0)
     assert good.laps > 1
-    monkeypatch.setattr("tools.sim_race.is_broken", lambda frame: False)
+    monkeypatch.setattr("tools.sim_race.PictureCheck.is_good", lambda check, frame: True)
     assert drive().lane_exits > 0

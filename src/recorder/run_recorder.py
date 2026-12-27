@@ -27,6 +27,7 @@ class Telemetry:
     obstacle_kind: str = ""           # the nearest one being followed
     obstacle_conf: float | None = None
     behavior: str = ""
+    camera_ms: int = 0                # the camera's own clock: shows how late the picture came
 
 
 class RunRecorder:

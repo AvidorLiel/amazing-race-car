@@ -14,7 +14,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 
-from src.car.broken_picture import is_broken
+from src.car.broken_picture import PictureCheck
 from src.car.camera_stream import CameraStream, VideoLostError, open_car_video
 from src.car.link import CarBusyError, CarLink, load_link_config, only_program
 from src.core.types import WHEEL_STRAIGHT
@@ -44,12 +44,13 @@ def watch(stream: CameraStream, link: CarLink, speed: float, seconds: float,
           now: Callable[[], float] = time.monotonic) -> Result:
     """Note when each picture arrives. Keeps sending the speed while the video is stuck."""
     times: list[float] = []
+    check = PictureCheck()
     start_s = current_s = now()
     while current_s < start_s + seconds:
         link.send(WHEEL_STRAIGHT, speed)
         try:
             time_s, picture = stream.read(POLL_S)
-            if not is_broken(picture):
+            if check.is_good(picture):
                 times.append(time_s)
         except VideoLostError:
             pass

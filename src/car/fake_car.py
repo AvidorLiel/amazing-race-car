@@ -56,6 +56,10 @@ class FakeCar:
         self.lane_exits += self.sim.ground_truth().lane_exit
         return True, frame
 
+    def get(self, what: int) -> float:
+        """Asked for the time of the last frame, in milliseconds."""
+        return self.sim.ground_truth().time_s * 1000
+
     def release(self) -> None:
         self._socket.close()
 

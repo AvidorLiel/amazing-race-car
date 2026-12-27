@@ -9,24 +9,16 @@ from __future__ import annotations
 from collections import deque
 from statistics import median
 
-import cv2
 import numpy as np
 
-# How much the small floor picture changes from one frame to the next, in gray levels. In the
-# recordings of the real cars it is 0.1-0.3 while the car stands and 2-20 while it drives.
-STANDING = 0.6
+from src.perception.still import STANDING, change, small_floor
+
 PICTURES = 5            # the middle one of so many changes counts, so one bad picture does not matter
 WAIT_S = 0.5            # the command, the motor and the video need some time too
 RAISE_EVERY_S = 0.1     # one more step of power
 MAX_EXTRA = 12
 VIDEO_DELAY_S = 0.2     # what moved the car was sent this long before we see it move
 FORGET_S = 2.0          # after standing without power this long, start from the beginning
-
-
-def small_floor(frame: np.ndarray) -> np.ndarray:
-    """The floor half of the picture, small and smooth, so noise does not look like motion."""
-    gray = cv2.cvtColor(frame[frame.shape[0] // 2:], cv2.COLOR_BGR2GRAY)
-    return cv2.resize(gray, (160, 45), interpolation=cv2.INTER_AREA)
 
 
 class StartPower:
@@ -42,7 +34,7 @@ class StartPower:
         """Give it every new picture and the speed that is being sent. Returns the extra power."""
         now = small_floor(frame)
         if self._before is not None and self._before.shape == now.shape:
-            self._changes.append(float(cv2.absdiff(now, self._before).mean()))
+            self._changes.append(change(self._before, now))
         self._before = now
         if speed_pct == 0:
             self._waiting_s = None

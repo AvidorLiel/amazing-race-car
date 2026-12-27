@@ -15,7 +15,7 @@ import numpy as np
 BLOCK_PX = 16
 JUMP = 8                  # levels of brightness more than right beside the border, on both sides
 MOST_JUMPS = 0.04         # In 25,000 pictures from real cars: whole ones up to 0.03, broken ones 0.04 to 0.17
-FEW_JUMPS = 0.02          # right after a broken picture. 97 of 100 whole ones have less
+FEW_JUMPS = 0.02          # right after a broken picture. In our four real races 89 to 98% of the pictures have less
 STRIPE_ROWS = 64          # so many rows that are all the same are no accident
 SAME = 3                  # levels of brightness that a column may change on the way down
 MOST_STRIPES = 0.6        # share of the columns. In real pictures: whole ones up to 0.53, stripes from 0.75

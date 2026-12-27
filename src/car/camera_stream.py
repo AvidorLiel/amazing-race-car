@@ -30,6 +30,8 @@ class Capture(Protocol):
 
     def read(self) -> tuple[bool, np.ndarray | None]: ...
 
+    def get(self, what: int) -> float: ...
+
     def release(self) -> None: ...
 
 
@@ -73,7 +75,8 @@ class CameraStream:
     def __init__(self, open_capture: Callable[[], Capture], fps: float, timeout_s: float) -> None:
         self._open, self._fps, self._timeout_s = open_capture, fps, timeout_s
         self._news = threading.Condition()
-        self._latest: tuple[float, np.ndarray] | None = None
+        self._latest: tuple[float, np.ndarray, int] | None = None
+        self.camera_ms = 0     # the camera's own clock when it took the frame that was read last
         self._returned_s = -math.inf
         self._closing = threading.Event()
         self._thread = threading.Thread(target=self._pump, name="camera", daemon=True)
@@ -102,8 +105,8 @@ class CameraStream:
             if self._latest[0] - self._returned_s > GAP_S:
                 self._news.wait_for(self._closing.is_set, CATCH_UP_S)
             latest, self._latest = self._latest, None
-            self._returned_s = latest[0]
-            return latest
+            self._returned_s, frame, self.camera_ms = latest
+            return self._returned_s, frame
 
     def close(self) -> None:
         self._closing.set()
@@ -117,8 +120,9 @@ class CameraStream:
                     ok, frame = capture.read()
                     if not ok or frame is None:
                         break
+                    camera_ms = round(capture.get(cv2.CAP_PROP_POS_MSEC))
                     with self._news:
-                        self._latest = time.monotonic(), frame
+                        self._latest = time.monotonic(), frame, camera_ms
                         self._news.notify_all()
             finally:
                 capture.release()

@@ -307,6 +307,9 @@ class ScriptedCapture:
         time.sleep(self.pause_s)
         return (True, self.frames.pop(0)) if self.frames else (False, None)
 
+    def get(self, what):
+        return 40.0 * len(self.frames)
+
     def release(self):
         pass
 
@@ -332,6 +335,13 @@ def test_after_a_gap_the_newest_frame_is_taken_and_not_the_first():
     with CameraStream(lambda: HeldUp(list(frames)), 25, 0.5) as stream:
         assert stream.read()[1][0, 0, 0] == 0
         assert stream.read()[1][0, 0, 0] == 3
+
+
+def test_the_camera_says_when_it_took_the_picture():
+    frames = [np.zeros((4, 4, 3), np.uint8)] * 3
+    with CameraStream(lambda: ScriptedCapture(frames, 0.02), 25, 0.5) as stream:
+        stream.read()
+        assert stream.camera_ms == 80
 
 
 def test_video_reconnects():
@@ -361,8 +371,8 @@ def test_run_files_have_one_row_per_frame(tmp_path):
                         ["0.040", "1", "52", "30"]]
     telemetry = list(csv.reader(open(tmp_path / "run" / "telemetry.csv")))
     assert telemetry[0] == ("time,frame,goal_x,lane_offset,d_vis_cm,curvature,confidence,"
-                            "latency_ms,mode,obstacle_kind,obstacle_conf,behavior").split(",")
-    assert telemetry[1][2:4] == ["0.12", "-1.8"] and telemetry[1][8:] == ["chain", "", "", ""]
+                            "latency_ms,mode,obstacle_kind,obstacle_conf,behavior,camera_ms").split(",")
+    assert telemetry[1][2:4] == ["0.12", "-1.8"] and telemetry[1][8:] == ["chain", "", "", "", "0"]
     for name in ("raw.mp4", "overlay.mp4"):
         video = cv2.VideoCapture(str(tmp_path / "run" / name))
         assert video.get(cv2.CAP_PROP_FRAME_COUNT) == len(rows) - 1 == 4
@@ -533,6 +543,45 @@ def test_a_broken_picture_does_not_steer_the_car(rig, tmp_path):
     assert not any(is_broken(frame) for frame in looked_at)
     assert sum(row["mode"] == "broken" for row in rows) >= len(speeds) - 2
     assert rig[1].lane_exits == 0 and rows[-1]["mode"] in ("chain", "wall")
+
+
+def test_after_a_broken_picture_only_the_second_good_one_steers_again(rig, tmp_path):
+    """The first one is built on the damage, also where the damage cannot be seen any more."""
+    link_config, fake, make_driver = rig
+    good = fake.read()[1]
+
+    class Stream:
+        pictures = iter([good] * 6 + [damage(good)] + [good] * 6)
+        camera_ms = 0
+
+        def read(self, timeout_s):
+            return time.monotonic(), next(self.pictures)
+
+    with connect(link_config, lambda: fake) as (link, _), RunRecorder(tmp_path / "run", 25) as recorder:
+        drive(Stream(), link, ScriptedWindow({1: "g"}, 13), recorder, make_driver)
+    with open(tmp_path / "run" / "telemetry.csv") as file:
+        broken = [row["mode"] == "broken" for row in csv.DictReader(file)]
+    assert broken == [False] * 6 + [True] * 2 + [False] * 5
+
+
+def test_the_command_is_sent_before_the_picture_is_drawn(rig, tmp_path, monkeypatch):
+    """Drawing takes time, and the car should not wait for it."""
+    link_config, fake, make_driver = rig
+    happened = []
+
+    def note(what, function):
+        return lambda *args: (happened.append(what), function(*args))[1]
+
+    def watched_driver():
+        driver = make_driver()
+        driver.decide = note("decided", driver.decide)
+        return driver
+
+    monkeypatch.setattr(CarLink, "send", note("sent", CarLink.send))
+    monkeypatch.setattr("src.car.session.draw_lane", note("drawn", lambda picture, *_: picture))
+    run((link_config, fake, watched_driver), tmp_path, ScriptedWindow({2: "g"}, 10), True)
+    assert "drawn" in happened
+    assert all(after == "sent" for now, after in zip(happened, happened[1:]) if now == "decided")
 
 
 def test_after_a_second_of_broken_pictures_the_car_waits_for_a_good_one(rig, tmp_path):

@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import time
 from collections.abc import Callable
+from dataclasses import replace
 from typing import Protocol
 
 import cv2
 import numpy as np
 
-from src.car.broken_picture import is_broken
+from src.car.broken_picture import PictureCheck
 from src.car.camera_stream import CameraStream, VideoLostError
 from src.car.link import CarLink
 from src.control.keyboard import apply_key, english
@@ -64,6 +65,7 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
     driver = make_driver() if make_driver else None
     armed = lost = resume = False
     cuts: list[float] = []
+    check = PictureCheck()
     came_s = seen_s = time.monotonic()  # the last picture, and the last good one
     wheel, speed = WHEEL_STRAIGHT, 0.0
     picture = np.zeros((720, 1280, 3), np.uint8)
@@ -99,7 +101,7 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
                     continue  # nothing else works without video
 
         if frame is not None:
-            came_s, broken = time_s, is_broken(frame)
+            came_s, broken = time_s, not check.is_good(frame)
             if not broken:
                 gap_s, seen_s = time_s - seen_s, time_s
                 link.watch(time_s, frame)
@@ -107,24 +109,23 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
                     cuts.append(gap_s)
                 armed = armed or (resume and gap_s < video_timeout_s + resume_s)
                 lost = resume = False
-            telemetry = Telemetry(mode="manual")
-            shown = frame
-            if driver is not None and broken:
-                wheel, speed = by_memory(time_s) if armed else (WHEEL_STRAIGHT, 0.0)
-                telemetry = Telemetry(mode="broken")
-            elif driver is not None:
-                wheel, speed = driver.decide(time_s, frame)
+            if driver is not None:
+                wheel, speed = by_memory(time_s) if broken else driver.decide(time_s, frame)
                 if not armed:
                     wheel, speed = WHEEL_STRAIGHT, 0.0
+            speed = link.limit_speed(speed)
+            link.send(wheel, speed)  # before drawing: the car should not wait for that
+            latency_ms = (time.monotonic() - time_s) * 1000
+            telemetry, shown = Telemetry(mode="manual"), frame
+            if driver is not None and broken:
+                telemetry = Telemetry(mode="broken")
+            elif driver is not None:
                 telemetry = describe(driver, frame, armed)
                 road = getattr(driver, "road", None)
                 shown = draw_road(frame, road, driver.view(frame)) if road is not None else frame
                 shown = draw_lane(shown, driver.estimate, driver.view(frame))
                 if driver.obstacles:
                     draw_obstacles(shown, driver.obstacles, telemetry.behavior)
-            speed = link.limit_speed(speed)
-            link.send(wheel, speed)
-            latency_ms = (time.monotonic() - time_s) * 1000
             picture = shown.copy()
             hint = "" if armed or driver is None else "  |  G to go"
             if armed and hasattr(driver, "lap"):
@@ -134,7 +135,7 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
             if link.error:
                 _write(picture, f"CANNOT REACH THE CAR: {link.error}", RED, line=2)
             recorder.add(time_s, frame, picture, wheel, speed,
-                         Telemetry(**{**vars(telemetry), "latency_ms": latency_ms}))
+                         replace(telemetry, latency_ms=latency_ms, camera_ms=stream.camera_ms))
             key = english(window.show(picture))
 
         if key in QUIT_KEYS:

@@ -31,11 +31,11 @@ from src.car.camera_stream import CameraStream, Capture, VideoLostError, open_ca
 from src.car.fake_car import FakeCar
 from src.car.link import (NO_THROTTLE, CarBusyError, CarLink, LinkConfig, load_link_config,
                           only_program)
-from src.car.start_power import small_floor
 from src.car.session import LiveWindow, drive
 from src.control.lane_driver import LaneDriver
 from src.core.config import as_real_car, load_config
 from src.core.types import WHEEL_STRAIGHT
+from src.perception.still import change, small_floor
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.simulator import Simulator
 from src.sim.track import load_track
@@ -230,7 +230,7 @@ def watch_motion(link: CarLink, stream: CameraStream, speed: float,
         time_s, frame = stream.read()
         link.send(WHEEL_STRAIGHT, speed)
         current = small_floor(frame)
-        changes.append((time_s, float(cv2.absdiff(current, previous).mean())))
+        changes.append((time_s, change(previous, current)))
         previous = current
     return changes, start_s
 

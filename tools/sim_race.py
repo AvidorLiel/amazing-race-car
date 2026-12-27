@@ -25,7 +25,7 @@ from pathlib import Path
 
 import numpy as np
 
-from src.car.broken_picture import is_broken
+from src.car.broken_picture import PictureCheck
 from src.car.session import describe
 from src.core.config import SimConfig, as_real_car, load_config
 from src.perception.overlay import draw_race
@@ -84,12 +84,13 @@ def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
         video = BrokenVideo(video, seconds, broken)
     driver = build_driver("race", config, speed_pct, HeldButtons())
     recorder = RunRecorder(folder, sim.fps(), wait=True) if folder else None
+    check = PictureCheck()
     lap_times: list[float] = []
     lap_start, exits, backed_up, was_out, was_back = 0.0, 0, 0, False, False
     try:
         while (news := video.read()) is not None:
             time_s, frame = news
-            blind = frame is None or is_broken(frame)
+            blind = frame is None or not check.is_good(frame)
             wheel, speed = driver.coast(time_s) if blind else driver.decide(time_s, frame)
             video.send(wheel, speed)
             if recorder and frame is not None:
