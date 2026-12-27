@@ -1,12 +1,18 @@
 from dataclasses import replace
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from src.core.config import load_config
+from src.sim.late_video import lose_parts
 from src.sim.track import load_track
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def damage(frame, seed=1):
+    return lose_parts(frame, frame, np.random.default_rng(seed))
 
 
 @pytest.fixture(scope="session")

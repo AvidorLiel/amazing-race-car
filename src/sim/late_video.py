@@ -1,4 +1,4 @@
-"""Video that comes late and unevenly, like the one of the real car.
+"""Video that comes late, unevenly and sometimes broken, like the one of the real car.
 
 The camera takes a picture every 47 ms, but now and then the Wi-Fi holds pictures up and then delivers them all
 together. The program knows only when a picture came, not when it was taken. So a driver that is perfect with
@@ -12,6 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
+from src.car.broken_picture import BLOCK_PX
 from src.car.camera_stream import CATCH_UP_S, GAP_S
 from src.car.session import LATE_S
 from src.core.types import Pose
@@ -71,6 +72,48 @@ class LateVideo:
             self._poses[int(k)] = self._sim.ground_truth().pose
         self._sim.move_to(time_s)
         self._now_s = time_s
+
+
+class BrokenVideo:
+    """Another video, but every few seconds its pictures lose parts, for 0.3 to 0.9 s."""
+
+    def __init__(self, video: LateVideo, seconds: float, seed: int) -> None:
+        self._video, self._rng = video, np.random.default_rng(seed)
+        self._good: np.ndarray | None = None
+        self._broken_s: list[tuple[float, float]] = []
+        start_s = 3.0
+        while start_s < seconds:
+            end_s = start_s + self._rng.uniform(0.3, 0.9)
+            self._broken_s.append((start_s, end_s))
+            start_s = end_s + self._rng.uniform(2, 5)
+
+    def read(self) -> tuple[float, np.ndarray | None] | None:
+        news = self._video.read()
+        if news is None or news[1] is None:
+            return news
+        time_s, picture = news
+        if self._good is not None and any(a <= time_s < b for a, b in self._broken_s):
+            return time_s, lose_parts(picture, self._good, self._rng)
+        self._good = picture
+        return news
+
+    def send(self, wheel_pct: float, speed_pct: float) -> None:
+        self._video.send(wheel_pct, speed_pct)
+
+
+def lose_parts(picture: np.ndarray, old: np.ndarray, rng: np.random.Generator,
+               share: float = 0.6) -> np.ndarray:
+    """What the decoder shows after a lost packet: in many blocks there is a part of an older picture,
+    from beside this place, and too bright or too dark."""
+    broken = picture.copy()
+    rows, columns = picture.shape[0] // BLOCK_PX, picture.shape[1] // BLOCK_PX
+    for row, column in np.argwhere(rng.random((rows, columns)) < share):
+        y = min(max(0, row * BLOCK_PX + rng.integers(-32, 33)), (rows - 1) * BLOCK_PX)
+        x = min(max(0, column * BLOCK_PX + rng.integers(-48, 49)), (columns - 1) * BLOCK_PX)
+        block = old[y:y + BLOCK_PX, x:x + BLOCK_PX].astype(int) + rng.integers(-25, 26)
+        broken[row * BLOCK_PX:(row + 1) * BLOCK_PX,
+               column * BLOCK_PX:(column + 1) * BLOCK_PX] = np.clip(block, 0, 255)
+    return broken
 
 
 def arrivals(taken_s: np.ndarray, hold_ups: np.ndarray) -> np.ndarray:

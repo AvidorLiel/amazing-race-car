@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from src.car import start_power
+from src.car.broken_picture import is_broken
 from src.car.camera_stream import (CameraStream, VideoLostError, open_car_video,
                                    set_ffmpeg_option)
 from src.car.fake_car import FakeCar, decode_packet
@@ -23,7 +24,7 @@ from src.core.config import as_real_car, load_config
 from src.recorder.run_recorder import RunRecorder, Telemetry
 from src.sim.simulator import Simulator
 from src.sim.track import load_track
-from tests.conftest import ROOT
+from tests.conftest import ROOT, damage
 from tools.car import (check, connect, find_motor_start, make_fake, measure_latency,
                        motor_test_settings, why_no_video)
 
@@ -498,6 +499,47 @@ def test_going_on_after_lost_video_can_be_allowed(rig, tmp_path):
 
 def test_not_after_too_long(rig, tmp_path):
     assert lose_video(rig, tmp_path, 2.2, resume_s=0.5)[1][-1] == 0
+
+
+def break_video(rig, tmp_path, seconds):
+    """Pictures go on coming, but damaged. Returns what the driver looked at, how fast the car was
+    then, and the two saved tables."""
+    link_config, fake, make_driver = rig
+    broken, looked_at, speeds = [], [], []
+    real_read = fake.read
+
+    def read():
+        ok, frame = real_read()
+        if broken and time.monotonic() < broken[0] + seconds:
+            speeds.append(fake.sim.ground_truth().speed_cm_s)
+            return ok, damage(frame, seed=len(speeds))
+        return ok, frame
+
+    def watched_driver():
+        driver = make_driver()
+        decide = driver.decide
+        driver.decide = lambda time_s, frame: (looked_at.append(frame), decide(time_s, frame))[1]
+        return driver
+
+    fake.read = read
+    window = ScriptedWindow({5: "g"}, 140,
+                            lambda k: broken.append(time.monotonic()) if k == 60 else None)
+    return looked_at, speeds, *run((link_config, fake, watched_driver), tmp_path, window, True)
+
+
+def test_a_broken_picture_does_not_steer_the_car(rig, tmp_path):
+    looked_at, speeds, _, rows = break_video(rig, tmp_path, 0.5)
+    assert len(speeds) > 8 and min(speeds) > 5
+    assert not any(is_broken(frame) for frame in looked_at)
+    assert sum(row["mode"] == "broken" for row in rows) >= len(speeds) - 2
+    assert rig[1].lane_exits == 0 and rows[-1]["mode"] in ("chain", "wall")
+
+
+def test_after_a_second_of_broken_pictures_the_car_waits_for_a_good_one(rig, tmp_path):
+    _, speeds, commands, rows = break_video(rig, tmp_path, 2.0)
+    assert speeds[0] > 5 and speeds[-1] < 3
+    assert rows[-1]["mode"] in ("chain", "wall") and int(commands[-1]["speed"]) > 0
+    assert rig[1].lane_exits == 0
 
 
 def test_check_lists_only_what_failed(rig, tmp_path):

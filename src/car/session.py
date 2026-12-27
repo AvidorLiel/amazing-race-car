@@ -8,6 +8,7 @@ from typing import Protocol
 import cv2
 import numpy as np
 
+from src.car.broken_picture import is_broken
 from src.car.camera_stream import CameraStream, VideoLostError
 from src.car.link import CarLink
 from src.control.keyboard import apply_key, english
@@ -55,25 +56,33 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
           resume_s: float = 0.0) -> list[float]:
     """Drive until Q. With make_driver the camera drives after G, otherwise the keyboard does.
 
-    SPACE always stops. When a picture is late the driver goes on by memory. After video_timeout_s
-    without pictures the car stops. Then G is needed, unless they are back within resume_s.
-    Returns the length in seconds of each cut in the video while driving.
+    SPACE always stops. When a picture is late or broken the driver goes on by memory. After
+    video_timeout_s without pictures the car stops. Then G is needed, unless they are back within
+    resume_s. After video_timeout_s with only broken pictures the car stands and waits for a good one.
+    Returns the length in seconds of each time without a good picture while driving.
     """
     driver = make_driver() if make_driver else None
     armed = lost = resume = False
     cuts: list[float] = []
-    seen_s = time.monotonic()
+    came_s = seen_s = time.monotonic()  # the last picture, and the last good one
     wheel, speed = WHEEL_STRAIGHT, 0.0
     picture = np.zeros((720, 1280, 3), np.uint8)
+
+    def by_memory(now_s: float) -> tuple[float, float]:
+        if now_s - seen_s < video_timeout_s:
+            return driver.coast(now_s)
+        driver.stand_still(now_s)
+        return WHEEL_STRAIGHT, 0.0
+
     while True:
         key = NO_KEY
         try:
             time_s, frame = stream.read(LATE_S)
         except VideoLostError:
             frame, now_s = None, time.monotonic()
-            if now_s - seen_s < video_timeout_s:
+            if now_s - came_s < video_timeout_s:
                 if driver is not None and armed:
-                    wheel, speed = driver.coast(now_s)
+                    wheel, speed = by_memory(now_s)
                 link.send(wheel, link.limit_speed(speed))
                 key = english(window.key())
             else:
@@ -90,15 +99,20 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
                     continue  # nothing else works without video
 
         if frame is not None:
-            gap_s, seen_s = time_s - seen_s, time_s
-            link.watch(time_s, frame)
-            if (armed or resume) and gap_s > CUT_S:
-                cuts.append(gap_s)
-            armed = armed or (resume and gap_s < video_timeout_s + resume_s)
-            lost = resume = False
+            came_s, broken = time_s, is_broken(frame)
+            if not broken:
+                gap_s, seen_s = time_s - seen_s, time_s
+                link.watch(time_s, frame)
+                if (armed or resume) and gap_s > CUT_S:
+                    cuts.append(gap_s)
+                armed = armed or (resume and gap_s < video_timeout_s + resume_s)
+                lost = resume = False
             telemetry = Telemetry(mode="manual")
             shown = frame
-            if driver is not None:
+            if driver is not None and broken:
+                wheel, speed = by_memory(time_s) if armed else (WHEEL_STRAIGHT, 0.0)
+                telemetry = Telemetry(mode="broken")
+            elif driver is not None:
                 wheel, speed = driver.decide(time_s, frame)
                 if not armed:
                     wheel, speed = WHEEL_STRAIGHT, 0.0

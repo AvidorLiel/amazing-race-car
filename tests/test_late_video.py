@@ -1,4 +1,4 @@
-"""Pictures that come late and unevenly, as in our recorded race."""
+"""Pictures that come late, unevenly and broken, as in our recorded drives."""
 from dataclasses import replace
 
 import numpy as np
@@ -61,3 +61,15 @@ def test_late_pictures_and_a_full_battery_do_not_push_our_car_off_the_road(confi
                   full_speed_cm_s=full_speed)
     assert (result.lane_exits, result.backed_up) == (0, 0)
     assert result.laps > 1.1
+
+
+def test_broken_pictures_do_not_push_our_car_off_the_road(config, monkeypatch):
+    """27 December: the pictures broke up right after the start, and the car drove off the board."""
+    def drive():
+        return race(our_car(config), load_track("tracks/pink_2.yaml"), 40, 10, late=2, broken=2)
+
+    good = drive()
+    assert (good.lane_exits, good.backed_up) == (0, 0)
+    assert good.laps > 1
+    monkeypatch.setattr("tools.sim_race.is_broken", lambda frame: False)
+    assert drive().lane_exits > 0

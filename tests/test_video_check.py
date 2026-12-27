@@ -1,5 +1,7 @@
+import numpy as np
 import pytest
 
+from tests.conftest import damage
 from tools.video_check import Result, advice, summarize, watch
 
 
@@ -53,6 +55,25 @@ def test_the_motor_command_continues_while_the_video_is_stuck():
     link = Link()
     result = watch(Stuck(), link, 30, 2.0, lambda: next(clock))
     assert result.cuts == 1 and link.sent >= 5
+
+
+def test_pictures_that_lost_a_part_count_as_missing():
+    whole = np.random.default_rng(0).integers(0, 256, (90, 160, 3), np.uint8).repeat(5, 0).repeat(5, 1)
+
+    class Stream:
+        time_s = 0.0
+
+        def read(self, timeout_s):
+            self.time_s += 0.04
+            return self.time_s, damage(whole) if 1 < self.time_s < 2 else whole
+
+    class Link:
+        def send(self, wheel, speed):
+            pass
+
+    stream = Stream()
+    result = watch(stream, Link(), 0, 3.0, lambda: stream.time_s)
+    assert result.cuts == 1 and result.longest_s == pytest.approx(1.0, abs=0.1)
 
 
 def test_no_video_at_all_is_worse_than_many_cuts():

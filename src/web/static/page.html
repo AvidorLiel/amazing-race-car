@@ -238,7 +238,7 @@ const link = (path, extra = "") => `${path}?token=${encodeURIComponent(token)}${
 const PHASES = {idle: "לא מחובר", connecting: "מתחבר…", ready: "מוכן, עומד במקום",
   driving: "נוסע", tool: "בבדיקה", disconnecting: "מתנתק…"};
 const MODES = {chain: "קו אמצע", wall: "קו צד", memory: "זיכרון", brake: "עוצר לתיקון", reverse: "חוזר אחורה", settle: "בודק את הכביש", lost: "איבד את הכביש", stop: "עומד", manual: "ידיים",
-  road: "אזור הכביש"};
+  road: "אזור הכביש", broken: "תמונה שבורה"};
 const ACTIONS = {accelerate: "מאיץ", hold: "שומר מהירות", brake: "בולם", stop: "עוצר"};
 const REASONS = {
   no_contact: "המכונית נעצרה: הקשר עם הדף שלחץ על סע נותק ליותר משנייה.",

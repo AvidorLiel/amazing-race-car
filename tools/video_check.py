@@ -3,7 +3,8 @@
     python -m tools.video_check            about one minute, on the car's Wi-Fi
     python -m tools.video_check --fake     try it without a car
 
-It watches the video over TCP and over UDP, with the motor off and on, and counts the cuts.
+It watches the video over TCP and over UDP, with the motor off and on, and counts the cuts. A picture
+that lost a part on the way counts as missing: the car does not drive by it.
 """
 from __future__ import annotations
 
@@ -13,6 +14,7 @@ from collections.abc import Callable
 from contextlib import nullcontext
 from dataclasses import dataclass, replace
 
+from src.car.broken_picture import is_broken
 from src.car.camera_stream import CameraStream, VideoLostError, open_car_video
 from src.car.link import CarBusyError, CarLink, load_link_config, only_program
 from src.core.types import WHEEL_STRAIGHT
@@ -46,7 +48,9 @@ def watch(stream: CameraStream, link: CarLink, speed: float, seconds: float,
     while current_s < start_s + seconds:
         link.send(WHEEL_STRAIGHT, speed)
         try:
-            times.append(stream.read(POLL_S)[0])
+            time_s, picture = stream.read(POLL_S)
+            if not is_broken(picture):
+                times.append(time_s)
         except VideoLostError:
             pass
         current_s = now()
@@ -93,8 +97,8 @@ def main() -> None:
             for motor in (False, True):
                 result = watch(stream, link, MOTOR_PCT if motor else 0.0, args.seconds)
                 results[transport, motor] = result
-                print(f"{transport}, motor {'on ' if motor else 'off'}: {result.fps:4.1f} pictures "
-                      f"a second, {result.cuts} cuts, longest {result.longest_s:.1f} s")
+                print(f"{transport}, motor {'on ' if motor else 'off'}: {result.fps:4.1f} good "
+                      f"pictures a second, {result.cuts} cuts, longest {result.longest_s:.1f} s")
             link.stop()
     print("\n" + advice(results))
 
