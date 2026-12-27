@@ -63,9 +63,12 @@ picture, and forgotten if it stops fitting.
 
 **Its own speed** (`src/perception/speedometer.py`). The same command drives the car almost twice as fast on one drive as
 on another, probably because of the battery. The lines on the sheet do not move, so they tell the speed: the lines of
-this picture, moved by what the car drove, must lie on the lines of the picture before. The program tries every possible
-distance and keeps the one that fits best. When only straight borders are in view, every distance fits, and then it keeps
-its last answer. This corrects `max_speed_cm_s`, so a car that is faster than its settings still brakes in time.
+this picture, moved by what the car drove, must lie on the lines of a picture from 0.12 to 0.3 s ago. The program tries every
+possible distance and keeps the one that fits best. When only straight borders are in view, every distance fits, and then it
+asks the next picture. This corrects `max_speed_cm_s`, so a car that is faster than its settings still brakes in time.
+Only lines near our own road count: chairs and people behind the board look as if they lie on the floor, and move in
+another way. And it does not compare two pictures that came right after each other: the program knows when a picture came and
+not when it was taken, so the car would seem to be very fast.
 
 **Calibration** (`tools/calibrate.py`). The same idea after the drive, with more time: how far did the car drive and turn between
 every two pictures? Then we give the commands of that drive to a simulated car, and look for the speed and the steering angles with

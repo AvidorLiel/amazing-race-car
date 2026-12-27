@@ -144,6 +144,21 @@ good or a little better than without it (26 December).
 (true 0.82) and 1.16 to 1.17 (true 1.12). A little too high is the safe side. On the recordings of our four drives it says
 34, 32, 20 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 32, 20 and 18.
 
+In class that was not good enough. The room is full of chairs and people behind the board, and the Wi-Fi holds pictures up. What
+the program believed on the recordings of 27 December, from 6 s after the start on, as cm/s at 100%:
+
+| Drive | [Calibration](../real-car.md) after the drive | Believed, before | Believed, now |
+| --- | --- | --- | --- |
+| 15:20 | 73 | 61 to 94 | 65 to 77 |
+| 17:00 | 71 | 48 to 77 | 73 to 79 |
+| 18:05 | 67 | 62 to 72 | 64 to 77 |
+
+At 17:00 it believed only 48 to 60 in the first 20 s. A car that is faster than it thinks turns too late, and in those laps
+it left the lane. Now it compares pictures that are further apart, and only the lines near our own road
+([control-loop.md](../control-loop.md)). In the simulator, with pictures as late as in our race, ten short drives were measured as 0.93
+to 1.04 of the true speed, before as 1.01 to 1.24. The races there did not change: 6 exits in 24 races of 14 s, before 5. On the
+real car this was not tried yet.
+
 ## The zigzag of 27 December
 
 In our drive of 17:00 the car went around the board, but it swung from side to side the whole time, also on the straight.
