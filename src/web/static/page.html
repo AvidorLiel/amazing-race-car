@@ -3,162 +3,243 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>לוח הנהיגה</title>
+<title>The Amazing Race</title>
 <link rel="icon" href="data:,">
 <style>
+/* The colours of our boards: pink foam board, black marker, and the yellow line that the car follows. */
 :root {
-  --page: #f2f4f6; --card: #fff; --ink: #12161c; --soft: #4d5663; --line: #d3d8de;
-  --stop: #c4001a; --go: #08713a; --blue: #1d5fbf; --warn: #8a4b00; --warn-bg: #fff3d6;
+  color-scheme: light;
+  --board: #f47bb0; --ink: #17111b; --paper: #fff; --soft: #5e5165; --line: #dfd2dc;
+  --panel: #1c1621; --edge: #4b4053; --pale: #c3b6ca; --yellow: #ffe04a;
+  --stop: #df0a24; --go: #0c8f43;
 }
-* { box-sizing: border-box; }
+* { box-sizing: border-box; min-width: 0; }
 body {
-  margin: 0; background: var(--page); color: var(--ink); padding-bottom: 150px;
-  font: 17px/1.45 "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  margin: 0; background: var(--board); color: var(--ink); padding-bottom: 150px; overflow-x: clip;
+  font: 17px/1.45 Rubik, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 }
 button, select { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
-:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.dark :focus-visible, footer :focus-visible { outline-color: var(--yellow); }
 [hidden] { display: none !important; }
-.num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums;
-  text-align: right; }
+.num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 
-header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; max-width: 1240px;
-  margin: auto; min-height: 60px; }
-h1 { font-size: 20px; margin: 0; }
-h2 { font-size: 17px; margin: 0 0 10px; }
-#phase { font-weight: 600; color: var(--soft); }
-#phase.moving { color: var(--go); }
-header button { margin-inline-start: auto; }
+/* The header is a piece of road: two borders, and dashes that move while the car drives */
+header { display: flex; align-items: center; gap: 14px; min-height: 66px; margin: 10px 0 14px;
+  padding: 6px max(16px, calc(50vw - 604px)); border-block: 5px solid var(--ink); }
+h1 { flex: none; margin: 0; font-size: clamp(21px, 3.4vw, 36px); font-style: italic; font-weight: 900;
+  line-height: 1; letter-spacing: -.02em; direction: ltr; white-space: nowrap; }
+.road { flex: 1; position: relative; height: 34px; overflow: hidden; }
+.road::before { content: ""; position: absolute; inset: 14px -60px auto; height: 6px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 34px, transparent 34px 58px); }
+.driving .road::before { animation: road .5s steps(6) infinite; }   /* few steps: the car needs the computer */
+@keyframes road { to { transform: translateX(58px); } }
+.road svg { position: absolute; left: calc(50% - 31px); height: 34px; }
+#phase { background: var(--ink); color: #fff; border-radius: 99px; padding: 6px 16px; font-weight: 600;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#disconnect { flex: none; }
+#phase.moving { background: var(--go); }
 
-main { display: grid; gap: 12px; padding: 0 12px; max-width: 1240px; margin: auto; }
-.column { display: grid; gap: 12px; align-content: start; min-width: 0; }
-.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px;
-  padding: 14px; min-width: 0; }
-.plain { background: var(--card); border: 1px solid #9aa3ae; border-radius: 8px;
-  min-height: 44px; padding: 6px 16px; font-weight: 600; }
-.plain:disabled { color: #88909b; border-color: var(--line); }
-.main { background: var(--blue); border-color: var(--blue); color: #fff; }
-.main:disabled { background: #dfe3e8; border-color: #dfe3e8; }
-.choice { display: flex; border: 1px solid #9aa3ae; border-radius: 8px; overflow: hidden; }
-.choice button { flex: 1; min-height: 44px; border: 0; background: var(--card);
-  border-inline-start: 1px solid var(--line); font-weight: 600; padding: 4px 6px; }
-.choice button:first-child { border-inline-start: 0; }
+main { display: grid; gap: 14px; padding: 0 12px; max-width: 1232px; margin: auto; }
+.column { display: grid; gap: 14px; align-content: start; }
+.card { background: var(--paper); border: 3px solid var(--ink); border-radius: 16px; padding: 16px; }
+.dark { background: var(--panel); color: #fff; }
+h2 { font-size: 20px; font-weight: 800; font-style: italic; line-height: 1.2; margin: 0 0 10px; }
+.note { color: var(--soft); font-size: 15px; margin: 8px 0 0; }
+.dark .note { color: var(--pale); }
+.field + .field { margin-top: 18px; }
+.label { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 6px; }
+input[type=range] { width: 100%; height: 36px; accent-color: var(--ink); margin: 0; }
+.dark input[type=range] { accent-color: var(--yellow); }
+
+.plain { background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; color: var(--ink);
+  min-height: 44px; padding: 6px 18px; font-weight: 700; }
+.plain:hover:enabled { background: var(--yellow); }
+.plain:disabled { color: #8b7f90; border-color: var(--line); }
+.main { background: var(--ink); color: #fff; min-height: 54px; font-size: 19px; }
+.main:hover:enabled { background: #3a2e42; }
+.main:disabled { background: var(--line); }
+.choice { display: flex; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.choice button { flex: 1; min-height: 44px; border: 0; background: none; font-weight: 700; padding: 4px 6px; }
+.choice button + button { border-inline-start: 2px solid var(--ink); }
 .choice button[aria-pressed=true] { background: var(--ink); color: #fff; }
-.choice button:disabled:not([aria-pressed=true]) { color: #88909b; }
-.choice button:focus-visible { outline-offset: -4px; }
-.field { margin-bottom: 14px; }
-.label { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
-input[type=range] { width: 100%; height: 36px; accent-color: var(--blue); margin: 0; }
-.note { color: var(--soft); font-size: 15px; margin: 6px 0 0; }
+.choice button:disabled:not([aria-pressed=true]) { color: #8b7f90; }
+.choice button:focus-visible { outline-offset: -5px; outline-color: var(--board); }
+.dark .choice, .dark .choice button + button { border-color: var(--edge); }
+.dark .choice button[aria-pressed=true] { background: var(--yellow); color: var(--ink); }
 
-#notice { background: var(--warn-bg); color: var(--warn); border: 1px solid #e5c06a;
-  border-radius: 10px; padding: 10px 14px; font-weight: 600; }
-#screen { position: relative;
-  background: #1b2027; border-radius: 8px; aspect-ratio: 16/9; overflow: hidden;
-  display: grid; place-items: center; color: #dbe0e6; text-align: center; }
-#screen img { position: absolute; inset: 0;
-  width: 100%; height: 100%; object-fit: contain; display: block; }
+#notice { background: var(--yellow); border: 3px solid var(--ink); border-radius: 16px;
+  padding: 12px 16px; font-weight: 700; }
+
+/* What the camera sees. Before connecting: the chosen board */
+#screen { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 9px; background: #000; }
+#screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#blank { position: absolute; inset: 0; display: flex; flex-direction: column; background: #d1d0cc;
+  color: var(--ink); }   /* the colour of the board in the picture, so the board fills the screen */
+#blank.pink { background: #d06498; }
+#blank.car { background: #000; color: #fff; }
+#blank div { flex: 1; position: relative; margin: 8px 8px 0; }
+#blank p { margin: 0; padding: 6px 14px 10px; text-align: center; font-weight: 700; }
 #views { margin-top: 10px; }
-#board, #film { width: 100%; display: block; border-radius: 8px; background: #1b2027; }
-#board { min-height: 120px; }
+#board, #film { width: 100%; display: block; border-radius: 9px; }
+#board { min-height: 110px; }
 #film { min-height: 90px; }
 .film { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 6px; }
 .film input { flex: 1 0 100%; direction: ltr; }
 .film .num { flex: 1; text-align: center; }
 
-#pads { padding-bottom: 12px;
-  display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px; direction: ltr; }
-#pads button { min-height: 84px; border-radius: 12px; border: 2px solid var(--ink);
-  background: var(--card); font-size: 20px; font-weight: 700; touch-action: none;
-  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#pads button.held { background: var(--ink); color: #fff; }
-#pads button:disabled { color: #88909b; border-color: var(--line); }
+/* Instruments */
+.dials { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+figure { margin: 0; text-align: center; }
+figure svg { width: 100%; max-height: 150px; display: block; }
+figcaption { font-weight: 600; color: var(--pale); }
+figcaption b { font-size: 32px; font-style: italic; font-weight: 900; line-height: 1.1; color: #fff;
+  margin: 0 8px; }
+.arc { fill: none; stroke: var(--edge); stroke-width: 15; }
+#speed-bar { stroke: var(--yellow); stroke-dasharray: 0 100; transition: stroke-dasharray .15s steps(3); }
+.back #speed-bar { stroke: var(--board); }
+#needle, #speed-limit { transform-origin: 100px 108px; transition: transform .15s steps(3); }
+#needle { fill: #fff; }
+#speed-limit { stroke: var(--board); stroke-width: 5; }
+.dials text { fill: var(--pale); font-size: 12px; font-weight: 600; text-anchor: middle; }
+#wheel-turn { transform-origin: 100px 62px; transition: transform .15s steps(3); fill: none; stroke: #fff;
+  stroke-width: 12; }
+#wheel-turn .hub { fill: #fff; stroke: none; }
+#wheel-turn .top { stroke: var(--yellow); }
+dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 10px;
+  margin: 14px 0 0; padding-top: 12px; border-top: 2px dashed var(--edge); }
+dt { font-size: 14px; color: var(--pale); }
+dd { margin: 0; font-weight: 700; }
 
-.bar { margin-bottom: 12px; }
-.track { position: relative; height: 16px; background: #e3e7ec; border-radius: 4px;
-  direction: ltr; }
-.track i { position: absolute; top: 0; bottom: 0; background: var(--blue); border-radius: 4px; }
-.track b { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
-.ends { display: flex; justify-content: space-between; font-size: 14px; color: var(--soft);
-  direction: ltr; }
-dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 10px;
-  margin: 0; }
-dt { font-size: 14px; color: var(--soft); }
-dd { margin: 0; font-weight: 700; font-size: 18px; }
+.race { display: flex; justify-content: space-between; gap: 16px; }
+.race h2 { margin: 0; }
+.race .num { font-size: 60px; font-weight: 900; font-style: italic; line-height: 1.05; text-align: right;
+  letter-spacing: -.02em; }
+#laps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; padding: 0; }
+#laps li { border: 2px solid var(--ink); border-radius: 8px; padding: 2px 10px; font-weight: 700; }
+#laps .best { background: var(--yellow); }
+#lap { width: 100%; margin-top: 12px; }
 canvas { width: 100%; height: 150px; display: block; }
-#clock { font-size: 44px; font-weight: 700; line-height: 1.1; }
-.lap { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-ol { margin: 8px 0 0; padding-inline-start: 24px; columns: 3; }
 
-details { border-top: 1px solid var(--line); }
-summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
-  font-weight: 600; }
-summary::before { content: "+"; width: 22px; font-size: 20px; }
+/* The boards to choose from */
+#tracks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+#tracks button { background: none; border: 3px solid var(--line); border-radius: 12px; padding: 7px;
+  font-weight: 700; }
+#tracks img { display: block; width: 100%; height: 66px; object-fit: contain; margin-bottom: 4px; }
+#tracks button[aria-pressed=true] { border-color: var(--ink); background: var(--yellow); }
+#tracks button:disabled:not([aria-pressed=true]) { opacity: .45; }
+
+details { border-top: 2px dashed var(--line); }
+summary { min-height: 46px; display: flex; align-items: center; cursor: pointer; font-weight: 700; }
+summary::before { content: "+"; width: 24px; font-size: 24px; }
 details[open] summary::before { content: "–"; }
 details p { margin: 0 0 10px; }
 details .plain { margin-bottom: 14px; }
-#result { background: #eaf1fb; border-radius: 8px; padding: 10px 14px; margin-bottom: 12px; }
+#result { background: var(--yellow); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
 #result p { margin: 4px 0; overflow-wrap: anywhere; }
-.runs { list-style: none; margin: 0 0 14px; padding: 0; max-height: 330px; overflow-y: auto; }
-.runs li { border-top: 1px solid var(--line); padding: 8px 0; }
-.runs .plain { margin: 6px 0 2px; margin-inline-end: 14px; }
-.runs a { display: inline-block; padding: 8px 0; margin-inline-end: 14px; color: var(--blue);
-  font-weight: 600; }
 
-footer { position: fixed; inset: auto 0 0; background: var(--card); z-index: 2;
-  border-top: 1px solid var(--line); box-shadow: 0 -2px 12px #0002;
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
-footer > * { max-width: 1216px; margin: auto; }
-#ask { padding: 4px 0 12px; }
+.runs { list-style: none; margin: 0; padding: 0; }
+#runs { max-height: 330px; overflow-y: auto; }
+#races { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: 0 26px; }
+.runs li { display: flex; gap: 14px; border-top: 2px dashed var(--line); padding: 12px 0; }
+.real .laps { color: #df2f7c; }
+.runs .laps { flex: none; width: 62px; text-align: center; font-size: 50px; font-weight: 900; line-height: .95;
+  font-style: italic; letter-spacing: -.04em; }
+.runs .laps small { display: block; font-size: 14px; font-weight: 600; font-style: normal;
+  letter-spacing: 0; line-height: 1.5; }
+.files { display: flex; align-items: center; gap: 14px; margin-top: 8px; color: var(--soft); font-size: 15px; }
+.files .plain { flex: none; font-size: 17px; }
+.files a { display: inline-block; padding: 3px 0; margin-inline-end: 8px; color: inherit; }
+
+footer { position: fixed; inset: auto 0 0; background: var(--panel); color: #fff; z-index: 2;
+  padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+footer > * { max-width: 1208px; margin: auto; }
+#ask { padding: 2px 0 12px; }
 #ask p { font-size: 20px; font-weight: 700; margin: 0 0 10px; }
 #answers { display: flex; gap: 10px; }
-#answers button { flex: 1; min-height: 54px; }
+#answers button { flex: 1; background: var(--yellow); color: var(--ink); }
+#pads { padding-bottom: 12px; display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px;
+  direction: ltr; }
+#pads button { min-height: 84px; border-radius: 14px; border: 3px solid #fff; background: none;
+  font-size: 20px; font-weight: 800; touch-action: none;
+  user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+#pads button.held { background: var(--yellow); border-color: var(--yellow); color: var(--ink); }
+#pads button:disabled { color: #82768a; border-color: var(--edge); }
 .drive { display: flex; gap: 12px; }
-#go, #stop { border: 0; border-radius: 12px; color: #fff; font-weight: 800; }
-#go { flex: 1; background: var(--go); font-size: 26px; }
-#go:disabled { background: #dfe3e8; color: #69727e; }
-#stop { flex: 2.6; background: var(--stop); font-size: 40px; height: 96px; }
-#stop:active { background: #8f0013; }
-#stop small { display: none; font-size: 16px; font-weight: 600; }
+.drive button { border: 0; border-radius: 14px; color: #fff; font-weight: 900; font-style: italic; }
+.drive #connect { flex: 1.7; background: var(--yellow); color: var(--ink); font-size: clamp(23px, 3vw, 32px); }
+#go { flex: 1; background: var(--go); font-size: 32px; }
+#go:disabled { background: #352c3b; color: #82768a; }
+#stop { flex: 2.4; background: var(--stop); font-size: 42px; height: 92px; line-height: 1.05; }
+#stop:active { background: #9c0015; }
+#stop small { display: none; font-size: 16px; font-weight: 600; font-style: normal; }
 
 @media (max-width: 899px) {   /* one column: the board comes right under the camera */
   .column { display: contents; }
   #board-card { order: 1; }
-  #gauges { order: 2; }
-  .column:last-child > :not(#board-card) { order: 3; }
+  #gauges, #laps-card { order: 2; }
+  #plan-card, #setup { order: 3; }
+  #races-card { order: 4; }
+  #runs-card, #tests { order: 5; }
+  header { margin: 6px 0 12px; min-height: 56px; gap: 8px; padding-inline: 12px; }
+  h1 { font-size: 19px; }
+  .road, .wide { display: none; }
+  #phase { font-size: 14px; padding: 5px 12px; margin-inline-start: auto; }
+  #disconnect { font-size: 15px; padding: 4px 10px; }
 }
 @media (min-width: 900px) {
-  main { grid-template-columns: minmax(0, 1.55fr) minmax(340px, 1fr); }
-  .status { grid-template-columns: 1fr 1fr; display: grid; gap: 0 24px; }
-  .status dl { grid-column: 1 / -1; }
+  main { grid-template-columns: minmax(0, 1.5fr) minmax(350px, 1fr); }
   #stop small { display: block; }
-  #screen { aspect-ratio: auto; height: calc(100vh - 480px); min-height: 240px; }
-  body.manual #screen { height: calc(100vh - 552px); }
+  .live #screen { aspect-ratio: auto; height: calc(100vh - 530px); min-height: 260px; }
+  .manual #screen { height: calc(100vh - 602px); }
+  #gauges { display: grid; grid-template-columns: 1.7fr 1fr; gap: 20px; align-items: center; }
+  figure svg { max-height: 118px; }
+  dl { grid-template-columns: 1fr; gap: 5px; margin: 0; padding: 0; padding-inline-start: 20px; border: 0;
+    border-inline-start: 2px dashed var(--edge); }
+  dl div { display: flex; justify-content: space-between; align-items: baseline; }
   #pads button { min-height: 60px; }
-  #stop { line-height: 1.1; }
 }
+@media (min-width: 900px) and (max-height: 740px) {   /* a small laptop: picture and dials without scrolling */
+  header { min-height: 54px; margin: 6px 0 10px; }
+  .live #screen { height: calc(100vh - 446px); min-height: 200px; }
+  .manual #screen { height: calc(100vh - 518px); }
+  #gauges { padding-block: 10px; }
+  figure svg { max-height: 88px; }
+  dl { gap: 1px; }
+  .drive #stop { height: 64px; font-size: 32px; }
+  #stop small { display: inline; margin-inline-start: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>לוח הנהיגה</h1>
+  <h1>The Amazing Race</h1>
+  <div class="road" aria-hidden="true"><svg viewBox="0 0 62 34">
+    <path d="M12 1h9v5h-9zM41 1h9v5h-9zM12 28h9v5h-9zM41 28h9v5h-9z" fill="#17111b"/>
+    <rect x="2" y="5" width="58" height="24" rx="7" fill="#ffb400" stroke="#17111b" stroke-width="3"/>
+    <path d="M15 9h7v16h-7q-4-8 0-16z" fill="#17111b"/><path d="M27 17h29" stroke="#fff" stroke-width="5"/>
+  </svg></div>
   <span id="phase" role="status">מתחבר ללוח…</span>
   <button id="disconnect" class="plain" hidden>ניתוק</button>
 </header>
 <main>
   <div class="column">
     <div id="notice" role="alert" hidden></div>
-    <section class="card">
-      <div id="screen"><span id="blank">אין תמונה. בחרו מכונית ולחצו על התחברות.</span>
+    <section class="card dark">
+      <div id="screen">
+        <div id="blank"><div><img id="poster" alt=""></div><p id="hint"></p></div>
         <img id="video" alt="תמונה חיה מהמכונית" hidden></div>
-      <div id="views" class="choice" role="group" aria-label="סוג התמונה">
+      <div id="views" class="choice" role="group" aria-label="סוג התמונה" hidden>
         <button data-view="overlay">עם סימונים</button>
         <button data-view="raw">מצלמה</button>
-        <button data-view="road">מלמעלה</button>
+        <button data-view="road">מבט-על</button>
       </div>
     </section>
-    <section class="card" id="film-card" hidden>
+    <section class="card dark" id="film-card" hidden>
       <h2 id="film-title"></h2>
       <img id="film" alt="נסיעה שמורה">
       <div class="film">
@@ -167,20 +248,33 @@ footer > * { max-width: 1216px; margin: auto; }
         <span id="film-time" class="num"></span>
         <button id="film-close" class="plain">סגירה</button></div>
     </section>
-    <section class="card status" id="gauges" hidden>
-      <div class="bar"><div class="label">הגה <span id="wheel" class="num"></span></div>
-        <div class="track"><i id="wheel-bar"></i><b style="left:50%"></b></div>
-        <div class="ends"><span>שמאלה</span><span>ימינה</span></div></div>
-      <div class="bar"><div class="label">מהירות <span id="speed" class="num"></span></div>
-        <div class="track"><i id="speed-bar" style="left:0"></i><b id="speed-limit"></b></div>
-        <div class="ends"><span>0%</span><span id="speed-end"></span></div></div>
+    <section class="card dark" id="gauges" hidden>
+      <div class="dials">
+        <figure id="speed-dial"><svg viewBox="0 0 200 122" aria-hidden="true">
+            <path class="arc" d="M20 108a80 80 0 0 1 160 0"/>
+            <path class="arc" id="speed-bar" d="M20 108a80 80 0 0 1 160 0" pathLength="100"/>
+            <text x="20" y="121">0</text><text x="100" y="52">50</text><text x="180" y="121">100</text>
+            <path id="speed-limit" d="M8 108h24"/>
+            <path id="needle" d="M95 108 98.500 40h3l3.500 68z"/><circle cx="100" cy="108" r="9" fill="#fff"/>
+          </svg>
+          <figcaption>מהירות <b id="speed" class="num"></b></figcaption></figure>
+        <figure><svg viewBox="0 0 200 122" aria-hidden="true"><g id="wheel-turn">
+            <circle cx="100" cy="62" r="50"/><path d="M52 58h96M100 62v48"/>
+            <circle class="hub" cx="100" cy="62" r="15"/><path class="top" d="M88 13.500a50 50 0 0 1 24 0"/>
+          </g></svg>
+          <figcaption>הגה <b id="wheel" class="num"></b></figcaption></figure>
+      </div>
       <dl>
         <div><dt>נוהג לפי</dt><dd id="mode"></dd></div>
         <div><dt>פעולה מתוכננת</dt><dd id="action"></dd></div>
         <div><dt>רואה כביש</dt><dd id="road"></dd></div>
-        <div><dt>ביטחון</dt><dd id="confidence" class="num"></dd></div>
+        <div><dt>ביטחון</dt><dd id="confidence"></dd></div>
         <div><dt>זמן עיבוד</dt><dd id="latency"></dd></div>
       </dl>
+    </section>
+    <section class="card" id="races-card">
+      <h2>המירוצים שלנו: הקפות ברצף, לבד</h2>
+      <ul id="races" class="runs"></ul>
     </section>
   </div>
 
@@ -190,29 +284,28 @@ footer > * { max-width: 1216px; margin: auto; }
       <img id="board" alt="הלוח כולו, עם המכונית">
       <p class="note">הקו הכחול הוא הדרך שהמכונית נסעה. הנהג לא רואה את המפה הזו, רק את המצלמה.</p>
     </section>
+    <section class="card" id="laps-card" hidden>
+      <div class="race"><div><h2>זמן מאז סע</h2><div id="clock" class="num">0.0</div></div>
+        <div><h2>הקפות</h2><div id="lap-count" class="num">0</div></div></div>
+      <ol id="laps"></ol>
+      <button id="lap" class="plain">סיום הקפה</button>
+      <p class="note" id="lap-note"></p>
+    </section>
     <section class="card" id="plan-card" hidden>
       <h2>מהירות מתוכננת לשניות הקרובות</h2>
       <canvas id="plan" role="img" aria-label="גרף המהירות המתוכננת"></canvas>
     </section>
-    <section class="card" id="laps-card" hidden>
-      <div class="lap"><div><h2 style="margin:0">זמן מאז סע</h2>
-        <div id="clock" class="num">0.0</div></div>
-        <button id="lap" class="plain">סיום הקפה</button></div>
-      <p class="note" id="lap-note"></p>
-      <ol id="laps"></ol>
-    </section>
     <section class="card" id="setup">
       <div class="field"><div class="label">מכונית</div>
         <div id="sources" class="choice" role="group" aria-label="מכונית">
-          <button data-source="sim">מדומה (תרגול)</button>
+          <button data-source="sim">סימולטור</button>
           <button data-source="car">אמיתית</button></div>
         <p class="note" id="source-note"></p></div>
       <div class="field" id="track-field"><div class="label">לוח</div>
-        <div id="tracks" class="choice" role="group" aria-label="לוח">
-          <button data-track="white_1">לבן</button>
-          <button data-track="pink_1">ורוד 1</button>
-          <button data-track="pink_2">ורוד 2</button></div>
-        <p class="note" id="track-note"></p></div>
+        <div id="tracks" role="group" aria-label="לוח">
+          <button data-track="white_1"><img alt="">לבן</button>
+          <button data-track="pink_1"><img alt="">ורוד 1</button>
+          <button data-track="pink_2"><img alt="">ורוד 2</button></div></div>
       <div class="field"><div class="label">מי נוהג</div>
         <div id="modes" class="choice" role="group" aria-label="מי נוהג">
           <button data-mode="race">מירוץ</button>
@@ -223,12 +316,16 @@ footer > * { max-width: 1216px; margin: auto; }
         <span id="limit-text" class="num"></span></label>
         <input id="limit" type="range" min="10" max="40" step="1">
         <p class="note" id="limit-note"></p></div>
-      <button id="connect" class="plain main" style="width:100%">התחברות</button>
     </section>
-    <section class="card">
+    <section class="card" id="runs-card">
+      <h2>נסיעות שמורות במחשב הזה</h2>
+      <ul id="runs" class="runs"></ul>
+      <p class="note">אפשר לצפות כאן רק כשהמכונית עומדת. סרטון שהורדתם פותחים בנגן וידאו.</p>
+    </section>
+    <section class="card" id="tests">
       <h2>בדיקות</h2>
       <div id="result" role="status" hidden></div>
-      <p class="note" id="tools-note">כדי להפעיל בדיקה צריך קודם להתחבר.</p>
+      <p class="note" id="tools-note" style="margin:0 0 10px">כדי להפעיל בדיקה צריך קודם להתחבר.</p>
       <details name="tool"><summary>בדיקת המכונית</summary>
         <p>הרימו את המכונית כך שכל הגלגלים באוויר. היא תזיז את ההגה ואת המנוע ותשאל מה ראיתם.</p>
         <button class="plain" data-tool="check">התחלת הבדיקה</button></details>
@@ -239,13 +336,6 @@ footer > * { max-width: 1216px; margin: auto; }
         <p>שימו את המכונית על המסלול עם חצי מטר פנוי לפניה. היא תיסע קדימה חמש פעמים,
           בכל פעם דחיפה קצרה.</p>
         <button class="plain" data-tool="latency">התחלת המדידה</button></details>
-    </section>
-    <section class="card">
-      <h2>המירוצים שלנו</h2>
-      <ul id="races" class="runs"></ul>
-      <h2>נסיעות שמורות במחשב הזה</h2>
-      <ul id="runs" class="runs"></ul>
-      <p class="note">אפשר לצפות כאן רק כשהמכונית עומדת. סרטון שהורדתם פותחים בנגן וידאו.</p>
     </section>
   </div>
 </main>
@@ -259,6 +349,7 @@ footer > * { max-width: 1216px; margin: auto; }
   </section>
   <div class="drive">
     <button id="stop">עצור<small>או מקש רווח</small></button>
+    <button id="connect">התחברות</button>
     <button id="go" disabled>סע</button>
   </div>
 </footer>
@@ -270,7 +361,15 @@ const token = new URLSearchParams(location.search).get("token") || "";
 const me = "p" + Math.random().toString(36).slice(2, 12);   // tells this page from other pages
 const link = (path, extra = "") => `${path}?token=${encodeURIComponent(token)}${extra}`;
 
-const PHASES = {idle: "לא מחובר", connecting: "מתחבר…", ready: "מוכן, עומד במקום",
+/* The letters come from this program too, because the car's Wi-Fi has no internet */
+const LETTERS = {hebrew: "U+0590-05FF, U+20AA, U+FB1D-FB4F", latin: "U+0000-00FF, U+2013-2026"};
+for (const style of ["normal", "italic"])
+  for (const [part, unicodeRange] of Object.entries(LETTERS))
+    new FontFace("Rubik", `url("${link("/font", `&name=rubik-${part}-${style}`)}")`,
+      {style, weight: "300 900", unicodeRange}).load()
+      .then(font => document.fonts.add(font)).catch(() => {});
+
+const PHASES = {idle: "לא מחובר", connecting: "מתחבר…", ready: "מוכן",
   driving: "נוסע", tool: "בבדיקה", disconnecting: "מתנתק…"};
 const MODES = {chain: "קו אמצע", wall: "קו צד", memory: "זיכרון", brake: "עוצר לתיקון", reverse: "חוזר אחורה", settle: "בודק את הכביש", lost: "איבד את הכביש", stop: "עומד", manual: "ידיים",
   road: "אזור הכביש", broken: "תמונה שבורה"};
@@ -294,15 +393,15 @@ const MODE_NOTES = {race: "רואה את אזור הכביש ומתכנן מתי
 const TRACKS = {white_1: "הלוח הלבן שלנו. הקפה: 328 ס״מ.",
   pink_1: "הלוח הוורוד עם שתי פניות הפרסה. הקפה: 310 ס״מ.",
   pink_2: "הלוח הוורוד עם הצד הגלי. הקפה: 250 ס״מ."};
-const RACES = {   // in docs/races, in this order
-  "real-car-1": "המכונית האמיתית, לוח לבן: 9 הקפות ברצף, 5 מהן בדקה הראשונה",
-  "real-car-3": "המכונית האמיתית, לוח לבן: 12 הקפות ברצף",
-  "real-car-4": "המכונית האמיתית, לוח ורוד: 8 הקפות ברצף",
-  "real-car-2": "המכונית האמיתית, לוח לבן: 5 הקפות ברצף",
-  "simulation": "הסימולטור: דקה על לוח ורוד 1",
-  "simulation-our-car": "הסימולטור, עם המידות של המכונית שלנו"};
-const FILES = {"overlay-floor-only.mp4": "וידאו עם סימונים", "overlay.mp4": "וידאו עם סימונים",
-  "raw.mp4": "וידאו", "commands.csv": "פקודות", "telemetry.csv": "נתונים"};
+const RACES = {   // in docs/races, in this order: laps in a row, and what it was
+  "real-car-1": [9, "המכונית האמיתית, לוח לבן. 5 מהן בדקה הראשונה"],
+  "real-car-3": [12, "המכונית האמיתית, לוח לבן. הנסיעה הארוכה ביותר"],
+  "real-car-4": [8, "המכונית האמיתית, לוח ורוד"],
+  "real-car-2": [5, "המכונית האמיתית, לוח לבן"],
+  "simulation": [6, "הסימולטור, לוח ורוד 1. דקה אחת"],
+  "simulation-our-car": [5, "הסימולטור עם המידות של המכונית שלנו, לוח לבן. דקה אחת"]};
+const FILES = {"overlay-floor-only.mp4": "סרטון עם סימונים", "overlay.mp4": "סרטון עם סימונים",
+  "raw.mp4": "סרטון מקורי", "commands.csv": "פקודות", "telemetry.csv": "נתונים"};
 
 let state = {phase: "idle", laps: []};
 let source = "sim", track = "white_1", view = "overlay";
@@ -355,6 +454,7 @@ async function stop() {
 }
 
 async function start(action, data) {
+  closeFilm();     // the car needs the computer
   wantDrive = true;
   driveSeq = seq + 1;
   if (!await ask(action, data)) wantDrive = false;
@@ -443,10 +543,22 @@ function showVideo() {
   const live = ["ready", "driving", "tool"].includes(state.phase);
   for (const b of all("[data-view]"))
     b.setAttribute("aria-pressed", b.dataset.view === view);
+  document.body.classList.toggle("live", live);
+  $("views").hidden = !live;
   $("blank").hidden = live;
+  if (!live) showPoster();
   $("board-card").hidden = !live || !state.board;
   play("video", live ? view : "");
   play("board", live && state.board ? "board" : "");
+}
+function showPoster() {   // before connecting: the chosen board, or what the real car saw in a race
+  const car = source === "car";
+  const picture = car ? link("/picture", "&run=real-car-1&file=overlay-floor-only.mp4&at=3")
+    : link("/track", `&name=${track}`);
+  if ($("poster").dataset.shown !== picture) $("poster").src = $("poster").dataset.shown = picture;
+  $("blank").className = car ? "car" : track.startsWith("pink") ? "pink" : "";
+  $("hint").textContent = state.phase !== "idle" ? PHASES[state.phase] :
+    car ? "כך המכונית ראתה את הלוח הלבן באחד המירוצים שלנו." : TRACKS[track];
 }
 for (const id in playing)
   $(id).onerror = () => setTimeout(() => { playing[id] = ""; showVideo(); }, 700);
@@ -470,6 +582,7 @@ async function roll() {
       $("film").src = URL.createObjectURL(await answer.blob());
       URL.revokeObjectURL(old);
     } catch (problem) {
+      if (film !== it) continue;   // closed in the meantime
       it.playing = false;
       refusal = ERRORS[problem.message] || "אי אפשר לפתוח את הסרטון. נסו להוריד אותו.";
       render();
@@ -506,7 +619,11 @@ $("film-play").onclick = () => {
   roll();
 };
 $("film-at").oninput = () => { film.at = +$("film-at").value; showFilmBar(); roll(); };
-$("film-close").onclick = () => { film = null; showFilmBar(); };
+$("film-close").onclick = closeFilm;
+function closeFilm() {
+  film = null;
+  showFilmBar();
+}
 
 /* Drawing the state */
 function accept(news) {
@@ -519,10 +636,7 @@ function accept(news) {
   }
   if (document.activeElement !== $("limit") || before.limit !== news.limit)
     $("limit").value = news.limit;
-  if (["driving", "tool"].includes(news.phase) && film) {   // the car needs the computer
-    film = null;
-    showFilmBar();
-  }
+  if (["driving", "tool"].includes(news.phase)) closeFilm();
   if (news.phase === "driving" && before.phase !== "driving") {
     refusal = "";
     scrollTo(0, 0);
@@ -554,8 +668,12 @@ function notice() {
 function render() {
   const {phase} = state, live = ["ready", "driving", "tool"].includes(phase);
   const manual = state.driver === "manual", still = ["idle", "ready"].includes(phase);
-  $("phase").textContent = PHASES[phase] +
-    (live ? (state.source === "sim" ? " · מכונית מדומה" : " · מכונית אמיתית") : "");
+  $("phase").textContent = PHASES[phase];
+  if (live) {
+    const which = element("span", state.source === "sim" ? " · סימולטור" : " · מכונית אמיתית");
+    which.className = "wide";
+    $("phase").append(which);
+  }
   $("phase").className = phase === "driving" ? "moving" : "";
   const text = notice();
   $("notice").hidden = !text;
@@ -563,6 +681,7 @@ function render() {
 
   $("disconnect").hidden = !live && phase !== "connecting";
   $("connect").hidden = phase !== "idle";
+  $("go").hidden = phase === "idle";
   if (state.only_sim) source = "sim";
   if (phase !== "idle" && state.source) [source, track] = [state.source, state.track];
   for (const b of all("[data-source]")) {
@@ -571,10 +690,11 @@ function render() {
   }
   $("source-note").textContent = state.only_sim ? ERRORS.only_sim : source === "car" ?
     "לפני ההתחברות: המחשב ב-Wi-Fi של המכונית, והאפליקציה בטלפון סגורה." :
-    "מכונית מדומה על מסלול מדומה. שום דבר לא זז באמת.";
+    "מכונית מדומה על לוח מדומה. שום דבר לא זז באמת.";
   $("track-field").hidden = source !== "sim";
-  $("track-note").textContent = TRACKS[track];
   for (const b of all("[data-track]")) {
+    const picture = b.querySelector("img");
+    if (!picture.src) picture.src = link("/track", `&name=${b.dataset.track}`);
     b.setAttribute("aria-pressed", b.dataset.track === track);
     b.disabled = phase !== "idle";
   }
@@ -592,6 +712,7 @@ function render() {
   $("go").disabled = phase !== "ready" || !state.video;
   const pads = manual && live && phase !== "tool";
   document.body.classList.toggle("manual", pads);
+  document.body.classList.toggle("driving", phase === "driving");
   $("pads").hidden = !pads;
   for (const pad of all("[data-pad]")) pad.disabled = phase !== "driving" || !state.pilot;
 
@@ -599,15 +720,13 @@ function render() {
   $("gauges").hidden = !live;
   if (live) {
     const wheel = Math.round(state.wheel), speed = Math.round(state.speed);
-    const side = wheel - 50;
     $("wheel").textContent = `${wheel}%`;
-    $("wheel-bar").style.left = Math.min(50, wheel) + "%";
-    $("wheel-bar").style.width = Math.abs(side) + "%";
-    const top = Math.max(state.max_limit, speed);
+    $("wheel-turn").style.transform = `rotate(${2.2 * (wheel - 50)}deg)`;
     $("speed").textContent = `${speed}%`;
-    $("speed-bar").style.width = 100 * speed / top + "%";
-    $("speed-limit").style.left = `calc(${100 * state.limit / top}% - 1px)`;
-    $("speed-end").textContent = `${top}%`;
+    $("speed-dial").classList.toggle("back", speed < 0);
+    $("speed-bar").style.strokeDasharray = `${Math.abs(speed)} 100`;
+    $("needle").style.transform = `rotate(${1.8 * Math.abs(speed) - 90}deg)`;
+    $("speed-limit").style.transform = `rotate(${1.8 * state.limit}deg)`;
     const sees = state.road ? state.road.visible : state.confidence > 0;
     const sure = state.road ? state.road.confidence : state.confidence;
     $("mode").textContent = MODES[state.mode] || state.mode;
@@ -629,7 +748,12 @@ function render() {
   const laps = state.laps.map(lap => lap.toFixed(1)).join("|");
   if ($("laps").dataset.shown !== laps) {
     $("laps").dataset.shown = laps;
-    $("laps").replaceChildren(...state.laps.map(lap => element("li", lap.toFixed(1))));
+    $("lap-count").textContent = state.laps.length;
+    $("laps").replaceChildren(...state.laps.map(lap => {
+      const row = element("li", lap.toFixed(1));
+      row.classList.toggle("best", lap === Math.min(...state.laps));
+      return row;
+    }));
   }
   for (const b of all("[data-tool]")) b.disabled = phase !== "ready";
   $("tools-note").hidden = phase === "ready" || phase === "tool";
@@ -677,15 +801,15 @@ function drawPlan({time_s: times, speed_cm_s: speeds}) {
   const pen = canvas.getContext("2d");
   pen.setTransform(scale, 0, 0, scale, 0, 0);
   pen.clearRect(0, 0, width, height);
-  pen.font = "13px 'Segoe UI', system-ui, Arial, sans-serif";
+  pen.font = "500 13px Rubik, 'Segoe UI', system-ui, Arial, sans-serif";
   const left = 30, bottom = height - 24, top = 22, right = width - 14;
   const lastS = Math.max(2, Math.ceil(Math.min(5, times[times.length - 1] || 0)));
   const most = Math.max(20, Math.ceil(Math.max(0, ...speeds) / 20) * 20);
   const x = s => left + (right - left) * s / lastS;
   const y = v => bottom - (bottom - top) * v / most;
   pen.lineWidth = 1;
-  pen.strokeStyle = "#dfe3e8";
-  pen.fillStyle = "#4d5663";
+  pen.strokeStyle = "#dfd2dc";
+  pen.fillStyle = "#5e5165";
   for (const value of [0, most / 2, most]) {
     pen.beginPath(); pen.moveTo(left, y(value)); pen.lineTo(right, y(value)); pen.stroke();
     pen.textAlign = "right"; pen.direction = "ltr";
@@ -700,10 +824,13 @@ function drawPlan({time_s: times, speed_cm_s: speeds}) {
   if (times.length < 2) return;
   pen.save();
   pen.beginPath(); pen.rect(left, 0, right - left + 2, height); pen.clip();
-  pen.strokeStyle = "#1d5fbf"; pen.lineWidth = 2.5; pen.lineJoin = "round";
+  pen.strokeStyle = "#17111b"; pen.fillStyle = "#f47bb0"; pen.lineWidth = 3.5; pen.lineJoin = "round";
   pen.beginPath();
   times.forEach((s, k) => k ? pen.lineTo(x(s), y(speeds[k])) : pen.moveTo(x(s), y(speeds[k])));
   pen.stroke();
+  pen.lineTo(x(times[times.length - 1]), bottom); pen.lineTo(x(times[0]), bottom);
+  pen.globalCompositeOperation = "destination-over";   // the colour goes behind the line
+  pen.fill();
   pen.restore();
 }
 
@@ -711,22 +838,36 @@ function runRow(run) {
   const row = element("li", "");
   const [, y, m, d, hour, minute] =
     run.name.match(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)/) || [];
-  const title = RACES[run.name] || (y ? `${d}.${m}.${y} ${hour}:${minute}` : run.name);
-  row.append(element("strong", `${title} · ${Math.round(run.seconds)} שניות`), element("br", ""));
+  const [laps, race] = RACES[run.name] || [], rest = element("div", "");
+  const title = race || `${y ? `${d}.${m}.${y} ${hour}:${minute}` : run.name} · ` +
+    `${Math.round(run.seconds)} שניות`;
+  if (laps) {
+    const big = element("div", laps);
+    big.className = "laps";
+    big.append(element("small", "הקפות"));
+    row.append(big);
+    row.className = run.name.startsWith("real") ? "real" : "";
+  }
+  row.append(rest);
+  const files = element("div", ""), links = element("span", "הורדה: ");
+  files.className = "files";
+  rest.append(element("strong", title), files);
   const video = Object.keys(FILES).find(file => file.startsWith("overlay") && file in run.files);
   if (video) {
     const button = element("button", "צפייה");
     button.className = "plain";
-    button.onclick = () => openFilm(title, run.name, video, run.seconds);
-    row.append(button);
+    button.onclick = () => openFilm(laps ? `${laps} הקפות ברצף. ${title}` : title, run.name, video,
+      run.seconds);
+    files.append(button);
   }
   for (const [file, bytes] of Object.entries(run.files)) {
-    const size = bytes > 1e5 ? ` (${(bytes / 1e6).toFixed(1)} מ״ב)` : "";
-    const anchor = element("a", FILES[file] + size);
+    const anchor = element("a", FILES[file]);
+    anchor.title = `${(bytes / 1e6).toFixed(1)} מ״ב`;
     anchor.href = link(`/runs/${run.name}/${file}`);
     anchor.download = "";
-    row.append(anchor);
+    links.append(anchor);
   }
+  files.append(links);
   return row;
 }
 

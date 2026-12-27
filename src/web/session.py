@@ -18,7 +18,7 @@ from src.control.lane_driver import LaneDriver
 from src.core.config import SimConfig, as_real_car, load_config
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.track import load_track
-from src.web.board import Board
+from src.web.board import TRACKS, Board, track_file
 from src.web.drivers import DRIVER_CONFIG, MODES, RACE_CONFIG, HeldButtons, build_driver
 from src.web.guided import TOOLS, Questions, ToolStopped, ToolStream, link_settings, run_tool
 from src.web.laps import LapClock
@@ -30,9 +30,8 @@ from src.web.window import STILL, WebWindow
 from tools.car import FIRST_FRAME_S, LINK_CONFIG, SIM_CONFIG, make_fake
 
 SOURCES = ("sim", "car")
-TRACKS = ("white_1", "pink_1", "pink_2")  # boards of the simulator. The first one is the default
-RACES = Path("docs/races")                # the best races, saved in the repository
-START_LIMIT_PCT = 30.0
+RACES = Path("docs/races")  # the best races, saved in the repository
+START_LIMIT_PCT = 40.0  # the speed of our recorded races
 
 
 class Refused(Exception):
@@ -56,10 +55,9 @@ def open_rig(source: str, track: str = TRACKS[0]) -> Rig:
     if source == "car":
         return Rig(config, as_real_car(load_config(SIM_CONFIG), LINK_CONFIG),
                    lambda: open_car_video(config))
-    path = f"tracks/{track}.yaml"
-    config, fake = make_fake(config, path)
+    config, fake = make_fake(config, track_file(track))
     return Rig(config, fake.sim.config, lambda: fake,
-               lambda: fake.sim.ground_truth().progress_cm, load_track(path).length_cm,
+               lambda: fake.sim.ground_truth().progress_cm, load_track(track_file(track)).length_cm,
                Board(fake.sim).draw)
 
 

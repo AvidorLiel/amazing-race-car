@@ -38,6 +38,7 @@ class Simulator:
         self._track = track
         self._camera = GroundCamera(config.camera)
         self._sheet = track.render(SHEET_PX_PER_CM) if sheet is None else sheet
+        self._small_sheets: dict[float, np.ndarray] = {}  # for top_view: shrinking takes time
         self._obstacles: dict[str, Obstacle] = {}
         self._next_id = 1
         self._editing = threading.Lock()  # the editor may run on another thread
@@ -134,8 +135,11 @@ class Simulator:
 
     def top_view(self, px_per_cm: float = 7.0) -> np.ndarray:
         """Sheet from above with the car drawn on it, for people to look at."""
-        view = cv2.resize(self._sheet, None, fx=px_per_cm / SHEET_PX_PER_CM,
-                          fy=px_per_cm / SHEET_PX_PER_CM, interpolation=cv2.INTER_AREA)
+        if px_per_cm not in self._small_sheets:
+            scale = px_per_cm / SHEET_PX_PER_CM
+            self._small_sheets[px_per_cm] = cv2.resize(self._sheet, None, fx=scale, fy=scale,
+                                                       interpolation=cv2.INTER_AREA)
+        view = self._small_sheets[px_per_cm].copy()
         painter = _TopCanvas(view, px_per_cm)
         for obstacle in self.obstacles.values():
             obstacle.render(painter)

@@ -7,10 +7,10 @@ import pytest
 
 from src.car.link import load_link_config
 from src.sim.track import load_track
-from src.web.board import Board
+from src.web.board import TRACKS, Board
 from src.web.player import Player
 from src.web.runs import FLOOR_ONLY, find_run_file, list_runs
-from src.web.session import RACES, TRACKS, open_rig
+from src.web.session import RACES, open_rig
 from tests.conftest import ROOT
 from tools.car import make_fake
 
@@ -100,8 +100,12 @@ def test_every_race_of_the_project_has_a_title_on_the_page():
     races = list_runs(ROOT / RACES)
     assert {"real-car-1", "real-car-2", "real-car-3", "real-car-4"} <= {r["name"] for r in races}
     for race in races:
-        assert re.search(f'"{race["name"]}": "[^"]*[א-ת]', PAGE), race["name"]
+        shown = re.search(f'"{race["name"]}": \\[(\\d+), "[^"]*[א-ת]', PAGE)
+        assert shown, race["name"]
         assert race["seconds"] > 50
+        if race["name"].startswith("real"):  # the page must not promise more than the notes
+            notes = " ".join((ROOT / RACES / race["name"] / "README.md").read_text("utf-8").split())
+            assert f"{shown[1]} laps in a row" in notes
 
 
 # The simulated board

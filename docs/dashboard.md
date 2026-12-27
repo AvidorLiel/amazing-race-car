@@ -16,7 +16,8 @@ The page itself needs no internet. Ctrl+C in the terminal stops the car and ends
 
 ## Driving
 
-1. Choose the car, who drives, and the highest speed. For the simulated car, choose a board too. Then press "התחברות".
+1. Choose the car, who drives, and the highest speed. It starts at 40%, the speed of our recorded races. For the simulated car,
+   choose a board too. Then press "התחברות" in the bar at the bottom.
 2. Check that the picture moves and the road is marked. Press "סע" (go).
 3. "עצור" (stop) or SPACE stops the car, from any page that is open.
 
@@ -26,7 +27,8 @@ The page itself needs no internet. Ctrl+C in the terminal stops the car and ends
 | נתיב | `LaneDriver`: follows the center dashes |
 | ידני | You: hold "גז" to move, and left/right to steer. Arrows and WASD work too |
 
-The clock runs from "סע". With the simulated car, laps are counted by the distance it drove. With
+While it drives, the dial shows the speed command, with a pink mark at the highest speed you allowed, and the steering wheel
+turns with the wheel command. The clock runs from "סע". With the simulated car, laps are counted by the distance it drove. With
 the real car nobody knows that, so press "סיום הקפה" each time it passes the line.
 
 "בדיקות" runs the same tests as `tools.car` (check, motor, latency). They only show a suggested
@@ -59,9 +61,10 @@ If the computer itself loses the car's Wi-Fi, no stop can arrive. See [real-car.
 
 ## What was tried
 
-On 27 December, in a real browser (Chromium), with the simulated car: a screen of a computer and one of a phone.
-Connect, "סע", driving, "עצור", and the recording in the list, on the white board and on `pink_1`. Watching a race, pausing it and moving
-its slider. No errors in the page. The page showed speed 0 within half a second of pressing "עצור". **With the real car and a real phone it was not tried yet.**
+On 27 December, in a real browser (Chromium), with the simulated car: a computer screen, a small laptop window, and phones of 390
+and 360 pixels. Connect, "סע", driving a lap, "עצור", SPACE, and the recording in the list, on the white board and on `pink_1`. Driving by hand
+with two fingers. A question of a test, and "עצור" while it waits. Watching a race, pausing it and moving its slider. No errors in the
+page. Without a car it said that there is no video after 16 s. **With the real car and a real phone it was not tried yet.**
 
 ## Phone: read before relying on it
 
@@ -79,6 +82,9 @@ its slider. No errors in the page. The page showed speed 0 within half a second 
 
 ## Good to know
 
+- The colours are those of our boards: pink foam board, black marker, and the yellow line that the car follows. The letters are
+  [Rubik](https://github.com/googlefonts/rubik), a free font (SIL Open Font License, in `src/web/static/fonts/OFL.txt`). They are files of this
+  project, because the car's Wi-Fi has no internet.
 - Videos are `mp4v`. Most browsers do not play that, so the program opens the file and sends the page single pictures.
   A video that you download opens in a video player.
 - One recording is saved for each drive, from "סע" to stop, in `runs/<time>/`.

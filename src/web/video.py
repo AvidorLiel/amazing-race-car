@@ -17,7 +17,7 @@ from src.core.road import Road
 from src.perception.bev import BirdsEyeView
 
 VIEWS = ("overlay", "raw", "road", "board")
-WIDTH_PX, QUALITY, MAX_FPS = 640, 70, 15
+WIDTH_PX, BOARD_WIDTH_PX, QUALITY, MAX_FPS = 640, 900, 70, 15
 WATCHED_S = 2.0  # a view that nobody asked for this long is not encoded
 GREEN, YELLOW, WHITE = (90, 200, 60), (0, 255, 255), (255, 255, 255)
 
@@ -102,13 +102,13 @@ def to_jpeg(snapshot: Snapshot, view: str,
         image = board() if view == "board" and board else draw(snapshot, view)
     except Exception:  # noqa: BLE001 - a drawing problem must not cost us the video
         image = snapshot.picture
-    return encode(image)
+    return encode(image, BOARD_WIDTH_PX if view == "board" else WIDTH_PX)
 
 
-def encode(image: np.ndarray) -> bytes:
-    if image.shape[1] > WIDTH_PX:
-        height = round(image.shape[0] * WIDTH_PX / image.shape[1])
-        image = cv2.resize(image, (WIDTH_PX, height), interpolation=cv2.INTER_AREA)
+def encode(image: np.ndarray, width_px: int = WIDTH_PX) -> bytes:
+    if image.shape[1] > width_px:
+        height = round(image.shape[0] * width_px / image.shape[1])
+        image = cv2.resize(image, (width_px, height), interpolation=cv2.INTER_AREA)
     return cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, QUALITY])[1].tobytes()
 
 

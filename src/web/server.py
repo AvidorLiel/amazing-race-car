@@ -13,10 +13,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from src.web.session import TRACKS, CarSession, Refused
+from src.web.board import TRACKS, start_picture
+from src.web.session import CarSession, Refused
 from src.web.video import VIEWS
 
 PAGE = Path(__file__).parent / "static" / "page.html"
+FONTS = {file.stem: file for file in PAGE.parent.glob("fonts/*.woff2")}
 MAX_BODY_BYTES = 10_000
 CLIENT_TIMEOUT_S = 10.0
 VIDEO_BUFFER_BYTES = 64 * 1024  # small, so a slow phone sees few old pictures
@@ -61,8 +63,13 @@ class Handler(BaseHTTPRequestHandler):
         if len(parts) == 4 and parts[1] == "runs":
             return self._send_file(self.server.session.find_file(unquote(parts[2]),
                                                                  unquote(parts[3])))
+        name = query.get("name", [""])[0]
+        if url.path == "/track" and name in TRACKS:
+            return self._send(200, "image/jpeg", start_picture(name))
+        if url.path == "/font" and name in FONTS:
+            return self._send(200, "font/woff2", FONTS[name].read_bytes())
         if url.path == "/picture":
-            return self._send_picture(*(query.get(name, [""])[0] for name in ("run", "file", "at")))
+            return self._send_picture(*(query.get(key, [""])[0] for key in ("run", "file", "at")))
         self._send_json(404, {"error": "not_found"})
 
     def do_POST(self) -> None:  # noqa: N802

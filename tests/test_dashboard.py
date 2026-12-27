@@ -356,7 +356,29 @@ def test_page_is_served_and_needs_nothing_from_the_internet(desk):
     status, page = desk.request("GET", "/?token=good-token")
     text = page.decode("utf-8")
     assert status == 200 and 'dir="rtl"' in text
-    assert not re.search(r"(src|href)=[\"']?(https?:)?//|@import|url\(", text)
+    assert not re.search(r"(src|href)=[\"']?(https?:)?//|@import", text)
+    assert re.findall(r"url\(.{8}", text) == ['url("${link(']  # only letters from this program
+
+
+def test_the_page_starts_at_the_speed_that_its_note_recommends(desk):
+    page = desk.request("GET", "/?token=good-token")[1].decode()
+    recommended = int(re.search(r"התחילו ב-(\d+)%", page)[1])
+    assert desk.state()["limit"] == recommended == 40  # the speed of our recorded races
+
+
+def test_the_page_gets_its_letters_and_the_boards_from_this_program(desk):
+    page = desk.request("GET", "/?token=good-token")[1].decode()
+    for style in ("normal", "italic"):
+        for part in ("hebrew", "latin"):
+            font = desk.request("GET", f"/font?token=good-token&name=rubik-{part}-{style}")
+            assert font[0] == 200 and font[1][:4] == b"wOF2"
+    assert "rubik-${part}-${style}" in page
+    for name in re.findall(r'data-track="(\w+)"', page):
+        status, jpeg = desk.request("GET", f"/track?token=good-token&name={name}")
+        height, width = jpeg_size(jpeg)
+        assert status == 200 and width > height > 400
+    for path in ("/font?name=OFL", "/font?name=../page", "/track?name=../configs/sim", "/track?"):
+        assert desk.request("GET", path + "&token=good-token")[0] == 404
 
 
 def test_downloads_stay_inside_the_runs_folder(desk, tmp_path):
