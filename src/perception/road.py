@@ -2,19 +2,23 @@
 
 How it works, on the bird's-eye view:
 1. ROI: only floor close enough for the camera to see a thin line clearly.
-2. Ink is split into solid walls (the borders) and dashes. Long dashes are not borders, and
-   short pieces next to a border belong to it.
+2. Ink is split into walls (the borders) and dashes by where the marks end: a border goes on
+   until the edge of the view, a dash ends in the middle of it. So the length of the dashes does
+   not matter. Short pieces next to a border belong to it.
 3. Every floor point gets a cost: how far it is from "half a lane away from the nearest wall".
    That is zero on the middle of the road, also when only one of the two walls is visible.
    A dash lowers the cost a little, but too little to pull the path off the borders.
-4. A path walks from the car along the lowest cost. It never steps over a wall, and it stops
-   where there is no wall beside it and no dash under it. Then it is moved to midway between
-   the left and the right wall, where both are seen.
-5. The road is everything within half a lane of that path, cut off at the walls. The path
-   limits the region, so it cannot leak through a gap in a wall into the next lane.
-6. Between two borders there is always a dashed line. In a bend the real camera often sees only
-   one border, and both sides of it look like a road. The side with the dashes is the right one:
-   a path along the dashes wins over a path that has none.
+4. The dashes lead. Between two borders there is always a dashed line, so if a row of dashes with
+   a border beside it starts at the car, the path goes along it. This also holds where the road
+   is wider or narrower than usual, and tells on which side of a single border the road is.
+   From the end of the row, or from the car if there is no row, the path walks on along the
+   lowest cost. It never steps over a wall, and it stops where there is no wall beside it and no
+   dash under it. Then it is moved to midway between the two walls, where both are seen.
+5. The road is everything between that path and the walls beside it, and half a lane where no
+   wall is seen. The path limits the region, so it cannot leak through a gap in a wall into the
+   next lane.
+6. It comes with a trust from 0 to 1. Below min_confidence (configs/driver.yaml) the driver does
+   not steer by it.
 """
 from __future__ import annotations
 
@@ -27,7 +31,7 @@ from src.core.config import CameraConfig
 from src.core.road import Road
 from src.perception.bev import FAR_CM, HALF_WIDTH_CM, PX_PER_CM, BirdsEyeView
 from src.perception.ink import MIN_INK, find_ink
-from src.perception.lane import Dash, _chain, _split
+from src.perception.lane import MAX_DASH_WIDTH_CM, MIN_ELONGATION, Dash, _chain
 
 ROW_SPACING_CM = 0.45          # farther away one camera row covers more floor than this
 BORDER_PX = 6
@@ -36,9 +40,15 @@ IN_LINE = 0.75                  # cosine: a mark points at the wall within about
 TOUCHING_CM = 1.0
 INK_STRIDE = 7
 MIN_WALL_CM = 2.0
-MAX_LONG_DASH_CM = 13.0        # a longer mark is a border for sure
-MAX_ROW_DASH_CM = 9.0          # in a row of marks with gaps between them, a dash can be this long
-MIN_ROW = 3                    # so many marks in a row are a dashed line, not a broken border
+MIN_MARK_PX = 12
+SHORTEST_DASH_CM = 0.9
+# The longest mark that is a dash for sure, by how many of its ends are inside the picture.
+LONGEST_DASH_CM = (0.0, 7.0, 13.0)
+MAX_DASH_GAP_CM = 5.0          # between the end of a dash and the start of the next one
+LONGEST_UNSURE_CM = 20.0       # a longer mark is a border for sure
+LONGEST_ALONE_CM = 5.5         # the longest dash in a picture without any border
+NEAR_BORDER = 1.6              # half lanes: a mark this near to a border is not the other border
+EDGE_CM = 0.6                  # an end nearer than this to the edge of the view was cut off there
 WIDTH_TOLERANCE_CM = 1.8
 MAX_INK_SHARE = 0.25           # more ink than this is noise, not lines
 
@@ -64,14 +74,12 @@ TURN_COST = 0.6
 SIDE_COST = 0.12               # prefer the lane the car is in the middle of
 MAX_ALONG_CM = 3.0             # a wall point farther ahead or behind is not beside the car
 MAX_BLIND_STEPS = 5
-MAX_START_STEPS = 10           # the road beside the car must come into view within this
+MAX_START_STEPS = 13           # the road beside the car must come into view within this
 BLIND_COST = 0.3
 MIN_PATH_POINTS = 4
 
+MIN_ROW_CM = 3                 # a shorter row of dashes can be a speck
 MIN_ROAD_DASHES = 2            # one mark can be a speck, two in a row are a center line
-SURE_DASHES_CM = 8.0           # a row of dashes this long wins over a path that leaves it
-BEFORE_DASHES_CM = 4           # the first dash also tells where the road was just before it
-MAX_FROM_DASHES_CM = 2.0       # hand-drawn dashes are up to 1 cm off the middle, so is the path
 WIDEST = 2.3                   # a border can be this many half-lanes from the dashes
 MIN_BORDER_SHARE = 0.3         # of a path along dashes must have a border beside it
 NO_DASH_SHARE = 0.5            # trust in a road without dashes, when there are dashes elsewhere
@@ -86,6 +94,7 @@ ONE_WALL_SCORE, ONE_WALL_AND_DASH_SCORE, DASH_SCORE = 0.7, 0.85, 0.4
 MAX_COLOR_STEP = 45
 BESIDE_WALL_CM = 0.7
 BESIDE_DASH_CM = 1.5
+COLOR_SAMPLES = 8              # about one per cm
 MAX_OFF_SHEET_SHARE = 0.3
 
 WALL_END_CM = 2.5              # the piece of wall that tells where its hidden part goes
@@ -100,7 +109,8 @@ class _LineMap:
     """What each floor cell knows about the lines around it."""
 
     wall_cm: np.ndarray         # distance to the nearest wall
-    wall_point: np.ndarray      # (forward, right) of that wall
+    walls: np.ndarray           # (forward, right) of all wall cells
+    wall_id: np.ndarray         # which of them is the nearest one
     at_end: np.ndarray          # that is where the wall stops: no proof of a road beside it
     dash_cm: np.ndarray         # distance to the nearest dash
 
@@ -129,35 +139,38 @@ class RoadSegmenter:
         ink = find_ink(flat, view.visible, self._min_ink)
         if ink.sum() > MAX_INK_SHARE * view.visible.sum():
             return nothing
-        dashes, walls = _split(ink)
-        in_rows, dashes, walls = _find_dashed_rows(dashes, walls & self._roi)
-        walls = _drop_long_dashes(walls, self.half_lane_cm)
-        dashes, walls = _join_broken_walls(dashes, walls)
+        dashes, walls = _join_broken_walls(*_sort_marks(ink, self._roi, self.half_lane_cm))
         walls &= self._roi
-        dashes = [dash for dash in in_rows + dashes if _inside(self._roi, dash.center[None])[0]]
         self.dashes = tuple(dashes)
+        chain = _chain(dashes, walls)
         lines = _measure_lines(walls, dashes)
         if not self._pair_seen:
             self._guess_half_lane(lines, dashes)
-        cost = _cost_map(lines, self.half_lane_cm)
+        row = _along_dashes(chain)
+        borders = _borders_beside(row, lines.walls, self.half_lane_cm)
+        leads = len(row) >= MIN_ROW_CM and borders.share() >= MIN_BORDER_SHARE
+        half_cm = np.full(len(lines.walls), self.half_lane_cm)
+        if leads:
+            half_cm = borders.middle_cm(self.half_lane_cm)
+        half_cm = half_cm[lines.wall_id]
+        cost = _cost_map(lines, half_cm)
         _block_hidden_walls(cost, walls, self._near_border)
-        center, dash_seen = _walk(lines, cost, self.half_lane_cm)
-        roads = [self._road_along(flat, center, dash_seen, walls)]
-        chain = _chain(dashes, walls)
-        missed = len(chain) >= MIN_ROAD_DASHES and not dash_seen.any()
-        along = _along_dashes(chain) if len(chain) >= MIN_ROAD_DASHES else np.empty((0, 2))
-        if missed or (len(along) >= SURE_DASHES_CM / STEP_CM and _leaves(center, along)):
-            if _bordered(along, walls, self.half_lane_cm) >= MIN_BORDER_SHARE:
-                roads.insert(0, self._road_along(flat, along, np.ones(len(along), bool), walls,
-                                                 on_dashes=True))
-            if roads[-1].found and missed:
-                roads[-1] = replace(roads[-1], confidence=NO_DASH_SHARE * roads[-1].confidence)
-        return next((road for road in roads if road.found), nothing)
+        if leads:
+            ahead, on_dash = _walk(lines, cost, half_cm, row)
+            center = np.vstack([row, ahead])
+            on_dash = np.concatenate([np.ones(len(row), bool), on_dash])
+        else:
+            center, on_dash = _walk(lines, cost, half_cm)
+        road = self._road_along(flat, center, on_dash, walls)
+        if len(chain) >= MIN_ROAD_DASHES and not on_dash.any():
+            road = replace(road, confidence=NO_DASH_SHARE * road.confidence)
+        return road
 
     def _road_along(self, flat: np.ndarray, center: np.ndarray, dash_seen: np.ndarray,
-                    walls: np.ndarray, on_dashes: bool = False) -> Road:
+                    walls: np.ndarray) -> Road:
         """The road around a path, between its borders. Empty if it does not look like one."""
         nothing = Road(np.zeros(walls.shape, bool))
+        on_dashes = bool(dash_seen.any())
         if len(center) < MIN_PATH_POINTS:
             return nothing
         reach_cm = (WIDEST if on_dashes else 1.5) * self.half_lane_cm
@@ -169,14 +182,15 @@ class RoadSegmenter:
         left_cm, right_cm = _edge_distances(center, walls, reach_cm)
         confidence = _confidence(center, left_cm, right_cm, dash_seen, self.half_lane_cm,
                                  on_dashes)
-        mask = _paint(center, walls, self._roi, self.half_lane_cm)
-        if confidence <= 0 or not mask.any() or \
-                not _is_on_sheet(flat, self._view.visible, center, left_cm, right_cm):
-            return nothing
         normal = _right_of(center)
         on_left, on_right = np.isfinite(left_cm), np.isfinite(right_cm)
         left = center[on_left] - normal[on_left] * left_cm[on_left, None]
         right = center[on_right] + normal[on_right] * right_cm[on_right, None]
+        sides = [np.vstack([center[on_left], left[::-1]]), np.vstack([center[on_right], right[::-1]])]
+        mask = _paint(center, sides, walls, self._roi, self.half_lane_cm)
+        if confidence <= 0 or not mask.any() or \
+                not _is_on_sheet(flat, self._view.visible, center, left_cm, right_cm):
+            return nothing
         return Road(mask, center, left, right, confidence)
 
     def _guess_half_lane(self, lines: _LineMap, dashes: list[Dash]) -> None:
@@ -207,83 +221,83 @@ def region_of_interest(view: BirdsEyeView) -> np.ndarray:
     return roi
 
 
-def _find_dashed_rows(dashes: list[Dash],
-                      walls: np.ndarray) -> tuple[list[Dash], list[Dash], np.ndarray]:
-    """Split off the marks that surely belong to a dashed line: a row of short marks with gaps.
+def _sort_marks(ink: np.ndarray, roi: np.ndarray,
+                half_lane_cm: float) -> tuple[list[Dash], np.ndarray]:
+    """Tell dashes from borders: a border goes around the board, so in the picture it ends only
+    where the view ends. A dash ends in the middle of the picture.
 
-    Marks a little too long for a dash can be in it too. A border with a hole in it is not such
-    a row: its pieces are long. This works however wide the road is.
-    Returns the marks in rows, the other dashes, and the walls without the marks in rows.
+    So it does not matter how long the dashes were drawn, or how wide the road is.
+
+    Not so easy: a mark that is cut off at the edge of the view, and two far dashes that look like
+    one long mark. It is a dash if a row of dashes leads to it and there is no other row beside it,
+    or if it is between two borders. A short one needs only one border: it is too near to it to be
+    the border on the other side.
     """
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(walls.astype(np.uint8))
-    sizes = np.hypot(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) / PX_PER_CM
-    marks = [(dash, 0) for dash in dashes if dash.length_cm >= MIN_WALL_CM / 2]
-    others = [dash for dash in dashes if dash.length_cm < MIN_WALL_CM / 2]
+    count, labels, stats, _ = cv2.connectedComponentsWithStats((ink > 0).astype(np.uint8)
+                                                               & roi.astype(np.uint8))
+    to_edge = cv2.distanceTransform(np.pad(roi, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
+    dashes, number, unsure, is_wall = [], [], [], np.zeros(count, bool)
     for i in range(1, count):
-        if MIN_WALL_CM <= sizes[i] <= MAX_ROW_DASH_CM:
-            x, y, w, h = stats[i, :4]
-            rows, columns = np.nonzero(labels[y:y + h, x:x + w] == i)
-            ink = BirdsEyeView.to_floor(np.column_stack([columns + x, rows + y]))
-            direction = np.linalg.eigh(np.cov(ink.T))[1][:, 1]
-            marks.append((Dash(ink.mean(0), direction, float(np.ptp(ink @ direction))), i))
-    ends = [mark.center + np.outer([-0.5, 0.5], mark.direction) * mark.length_cm
-            for mark, _ in marks]
-    rows, columns = np.nonzero(walls & (sizes > MAX_ROW_DASH_CM)[labels])
-    border = BirdsEyeView.to_floor(np.column_stack([columns, rows])[::INK_STRIDE])
-    in_border = [len(border) > 0 and _goes_on(end, border) for end in ends]
-    links = [[k for k in range(len(marks)) if k != j and not in_border[k]
-              and _goes_on(ends[j], ends[k]) and _goes_on(ends[k], ends[j])]
-             for j in range(len(marks))]
-    in_rows, walls = [], walls.copy()
-    for j, (mark, i) in enumerate(marks):
-        row, waiting = {j}, [] if in_border[j] else [j]
-        while waiting:
-            new = set(links[waiting.pop()]) - row
-            row |= new
-            waiting.extend(new)
-        if len(row) >= MIN_ROW:
-            in_rows.append(mark)
-            if i:
-                walls[labels == i] = False
-        elif i == 0:
-            others.append(mark)
-    return in_rows, others, walls
-
-
-def _drop_long_dashes(walls: np.ndarray, half_cm: float) -> np.ndarray:
-    """Remove marks as long as a wall that are really a long dash, or dashes that touch.
-
-    The rule of the track: a dash has a border half a lane away. A border has its partner a full
-    lane away, or nothing. The shortest marks are judged first, because dashes are the short ones.
-    """
-    count, labels, stats, _ = cv2.connectedComponentsWithStats(walls.astype(np.uint8))
-    sizes = np.hypot(stats[:, cv2.CC_STAT_WIDTH], stats[:, cv2.CC_STAT_HEIGHT]) / PX_PER_CM
-    walls = walls & (sizes >= MIN_WALL_CM)[labels]   # specks cut off by the edge of the ROI
-    offsets = np.arange(1.0, 2 * half_cm + WIDTH_TOLERANCE_CM, 0.2)
-    for i in np.argsort(sizes[1:]) + 1:
-        if sizes[i] < MIN_WALL_CM:
+        x, y, w, h, area = stats[i]
+        if area < MIN_MARK_PX:
             continue
-        if sizes[i] > MAX_LONG_DASH_CM:
-            break
-        x, y, w, h = stats[i, :4]
+        if np.hypot(w, h) > LONGEST_UNSURE_CM * PX_PER_CM:
+            is_wall[i] = True
+            continue
         rows, columns = np.nonzero(labels[y:y + h, x:x + w] == i)
-        ink = BirdsEyeView.to_floor(np.column_stack([columns + x, rows + y]))
-        middle = ink.mean(0)
-        direction = np.linalg.eigh(np.cov(ink.T))[1][:, 1]
-        along = (ink - middle) @ direction
-        spots = np.array([ink[np.abs(along - np.quantile(along, share)).argmin()]
-                          for share in (0.15, 0.3, 0.5, 0.7, 0.85)])
-        normal = np.array([-direction[1], direction[0]])
-        gaps = []
-        for side in (-1, 1):
-            points = spots[:, None] + side * offsets[None, :, None] * normal
-            hit = _inside(walls & (labels != i), points.reshape(-1, 2)).reshape(len(spots), -1)
-            gaps.append(np.median(np.where(hit.any(1), offsets[hit.argmax(1)], np.inf)))
-        near_half = [abs(gap - half_cm) < WIDTH_TOLERANCE_CM for gap in gaps]
-        near_full = [abs(gap - 2 * half_cm) < WIDTH_TOLERANCE_CM for gap in gaps]
-        if any(near_half) and not any(near_full):
-            walls[labels == i] = False
-    return walls
+        points = BirdsEyeView.to_floor(np.column_stack([columns + x, rows + y]))
+        center = points.mean(0)
+        direction = np.linalg.eigh(np.cov(points.T))[1][:, 1]
+        along = (points - center) @ direction
+        length = float(np.ptp(along)) + 1 / PX_PER_CM
+        width = np.ptp((points - center) @ np.array([-direction[1], direction[0]])) + 1 / PX_PER_CM
+        ends = [along.argmin(), along.argmax()]
+        free = sum(to_edge[rows[end] + y, columns[end] + x] > EDGE_CM * PX_PER_CM for end in ends)
+        if length > LONGEST_DASH_CM[free]:
+            unsure.append((i, Dash(center, direction, length)))
+        elif length >= SHORTEST_DASH_CM and width <= MAX_DASH_WIDTH_CM \
+                and length >= MIN_ELONGATION * width:
+            dashes.append(Dash(center, direction, length))
+            number.append(i)
+    rows, columns = np.nonzero(is_wall[labels])
+    borders = BirdsEyeView.to_floor(np.column_stack([columns, rows])[::INK_STRIDE])
+    unsure.sort(key=lambda numbered: -numbered[1].length_cm)
+    while unsure:
+        row = np.vstack([_ends(dash) for dash in dashes] or [np.empty((0, 2))])
+        i, mark = next(((i, mark) for i, mark in unsure
+                        if _goes_on(_ends(mark), row, MAX_DASH_GAP_CM)), unsure[0])
+        unsure = [numbered for numbered in unsure if numbered[0] != i]
+        long = mark.length_cm > LONGEST_DASH_CM[1]
+        in_row = _goes_on(_ends(mark), row, MAX_DASH_GAP_CM)
+        if in_row and not (long and _sides_beside(mark, row, half_lane_cm)) \
+                or _sides_beside(mark, borders, half_lane_cm) >= (2 if long else 1):
+            dashes.append(mark)
+            number.append(i)
+        elif mark.length_cm >= MIN_WALL_CM:
+            is_wall[i] = True
+            borders = np.vstack([borders, _ends(mark), mark.center])
+    if not is_wall.any():
+        # The camera never sees dashes alone, so the long marks are pieces of a broken border.
+        for i, mark in zip(number, dashes):
+            is_wall[i] = mark.length_cm > LONGEST_ALONE_CM
+        dashes = [mark for i, mark in zip(number, dashes) if not is_wall[i]]
+    return dashes, is_wall[labels]
+
+
+def _sides_beside(mark: Dash, line: np.ndarray, half_lane_cm: float) -> int:
+    """On how many sides of the mark is there a line about half a lane away from it?"""
+    if len(line) == 0:
+        return 0
+    away = line - mark.center
+    side = away @ np.array([-mark.direction[1], mark.direction[0]])
+    side = side[np.abs(away @ mark.direction) < mark.length_cm / 2 + TOUCHING_CM]
+    side = side[(np.abs(side) > half_lane_cm - WIDTH_TOLERANCE_CM)
+                & (np.abs(side) < NEAR_BORDER * half_lane_cm)]
+    return int((side > 0).any()) + int((side < 0).any())
+
+
+def _ends(dash: Dash) -> np.ndarray:
+    return dash.center + np.outer([-0.5, 0.5], dash.direction) * dash.length_cm
 
 
 def _join_broken_walls(dashes: list[Dash], walls: np.ndarray) -> tuple[list[Dash], np.ndarray]:
@@ -294,8 +308,7 @@ def _join_broken_walls(dashes: list[Dash], walls: np.ndarray) -> tuple[list[Dash
     joined = walls.astype(np.uint8)
     rows, columns = np.nonzero(walls)
     ink = BirdsEyeView.to_floor(np.column_stack([columns, rows])[::INK_STRIDE])
-    waiting = [(dash, dash.center + np.outer([-0.5, 0.5], dash.direction) * dash.length_cm)
-               for dash in dashes if dash.length_cm >= MIN_WALL_CM / 2]
+    waiting = [(dash, _ends(dash)) for dash in dashes]
     found = len(ink) > 0
     while found:                                     # a piece can be next to another piece
         near = [_goes_on(ends, ink) for _, ends in waiting]
@@ -309,13 +322,15 @@ def _join_broken_walls(dashes: list[Dash], walls: np.ndarray) -> tuple[list[Dash
     return [dash for dash, _ in waiting], joined > 0
 
 
-def _goes_on(ends: np.ndarray, ink: np.ndarray) -> bool:
-    """Does the mark between these two ends point at wall ink just past one of them?"""
+def _goes_on(ends: np.ndarray, ink: np.ndarray, max_gap_cm: float = MAX_WALL_GAP_CM) -> bool:
+    """Does the mark between these two ends point at other ink just past one of them?"""
+    if len(ink) == 0:
+        return False
     away = ink - ends[:, None]
     distance = np.linalg.norm(away, axis=2)
     side, nearest = np.unravel_index(distance.argmin(), distance.shape)
     gap = distance[side, nearest]
-    if gap >= MAX_WALL_GAP_CM:
+    if gap >= max_gap_cm:
         return False
     outward = ends[side] - ends[1 - side]
     along = away[side, nearest] @ outward / max(np.linalg.norm(outward), 1e-6)
@@ -343,29 +358,65 @@ def _measure_lines(walls: np.ndarray, dashes: list[Dash]) -> _LineMap:
     clear[:rows][small > 100] = 0
     if clear.all():
         wall_cm = np.full(clear.shape, 99.0, np.float32)
-        wall_point = np.full((*clear.shape, 2), 99.0)
+        places = np.full((1, 2), 99.0)
+        labels = np.zeros(clear.shape, int)
         at_end = np.ones(clear.shape, bool)
     else:
         wall_cm, labels = cv2.distanceTransformWithLabels(
             clear, cv2.DIST_L2, 5, labelType=cv2.DIST_LABEL_PIXEL)
         wall_cm = wall_cm / CELLS_PER_CM
         wall_rows, wall_columns = np.nonzero(clear == 0)
-        places = np.zeros((labels.max() + 1, 2))
+        places = np.full((labels.max() + 1, 2), 99.0)
         places[labels[wall_rows, wall_columns]] = np.column_stack(
             [FAR_CM - wall_rows / CELLS_PER_CM, wall_columns / CELLS_PER_CM - HALF_WIDTH_CM])
-        wall_point = places[labels]
         at_end = _wall_ends(clear == 0)[wall_rows, wall_columns]
         is_end = np.zeros(len(places), bool)
         is_end[labels[wall_rows, wall_columns]] = at_end
         at_end = is_end[labels]
     no_dash = np.ones(clear.shape, np.uint8)
     for dash in dashes:
-        ends = dash.center + np.outer([-0.5, 0.5], dash.direction) * dash.length_cm
-        start, end = np.round(BirdsEyeView.to_pixels(ends) / shrink).astype(int).tolist()
+        start, end = np.round(BirdsEyeView.to_pixels(_ends(dash)) / shrink).astype(int).tolist()
         cv2.line(no_dash, start, end, 0)
     dash_cm = np.full(clear.shape, 99.0, np.float32) if no_dash.all() else \
         cv2.distanceTransform(no_dash, cv2.DIST_L2, 5) / CELLS_PER_CM
-    return _LineMap(wall_cm, wall_point, at_end, dash_cm)
+    return _LineMap(wall_cm, places, labels, at_end, dash_cm)
+
+
+@dataclass(frozen=True)
+class _Borders:
+    """The borders beside a row of dashes. The road can be wider in a bend, and this tells it."""
+
+    gaps: np.ndarray            # left and right: from each row point to the border, inf if none
+    beside: np.ndarray          # for each border point, the nearest point of the row
+    side: np.ndarray            # and on which side of the row it is: 0 left, 1 right
+
+    def share(self) -> float:
+        """How much of the row has a border beside it, not too near and not too far."""
+        return float(np.isfinite(self.gaps).any(0).mean()) if self.gaps.size else 0.0
+
+    def middle_cm(self, usual_cm: float) -> np.ndarray:
+        """For each border point, how far the middle of the road is from it."""
+        filled = []
+        for gaps in self.gaps:
+            seen = np.isfinite(gaps)
+            filled.append(np.where(seen, gaps, np.median(gaps[seen]) if seen.any() else usual_cm))
+        return np.stack(filled)[self.side, self.beside]
+
+
+def _borders_beside(row: np.ndarray, walls: np.ndarray, half_cm: float) -> _Borders:
+    gaps = np.full((2, len(row)), np.inf)
+    if len(row) < 2:
+        return _Borders(gaps, np.zeros(len(walls), int), np.zeros(len(walls), int))
+    away = walls[:, None] - row
+    distance = np.linalg.norm(away, axis=2)
+    beside = distance.argmin(1)
+    side = ((away[np.arange(len(away)), beside] * _right_of(row)[beside]).sum(1) > 0).astype(int)
+    for i in (0, 1):
+        if (side == i).any():
+            gap = distance[side == i].min(0)
+            believable = (gap > half_cm - WIDTH_TOLERANCE_CM) & (gap < WIDEST * half_cm)
+            gaps[i, believable] = gap[believable]
+    return _Borders(gaps, beside, side)
 
 
 def _wall_ends(wall: np.ndarray) -> np.ndarray:
@@ -381,7 +432,7 @@ def _wall_ends(wall: np.ndarray) -> np.ndarray:
     return cv2.dilate(ends.astype(np.uint8), np.ones((size, size), np.uint8)) > 0
 
 
-def _cost_map(lines: _LineMap, half_cm: float) -> np.ndarray:
+def _cost_map(lines: _LineMap, half_cm: np.ndarray) -> np.ndarray:
     """Zero in the middle of the road, higher away from it, infinite at a wall."""
     cost = np.minimum(np.abs(lines.wall_cm - half_cm), MAX_WALL_COST)
     cost += DASH_WEIGHT * np.minimum(lines.dash_cm, DASH_REACH_CM)
@@ -437,21 +488,27 @@ def _cells(points: np.ndarray, shape: tuple[int, int]) -> tuple[np.ndarray, np.n
     return rows, np.minimum(np.maximum(columns, 0), shape[1] - 1), on_map
 
 
-def _walk(lines: _LineMap, cost: np.ndarray,
-          half_cm: float) -> tuple[np.ndarray, np.ndarray]:
-    """Walk ahead from several places around the car at once, and keep the best walk.
+def _walk(lines: _LineMap, cost: np.ndarray, half_cm: np.ndarray,
+          row: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Walk on from the end of a row of dashes. Without one: walk ahead from several places
+    around the car at once, and keep the best walk.
 
     Returns the path and, for each of its points, whether a dash is there.
     """
-    sides, turns = (a.ravel() for a in np.meshgrid(START_SIDES_CM, START_TURNS))
-    place = np.column_stack([np.full(len(sides), START_FORWARD_CM), sides])
-    alive = _reachable(cost, place)
-    if not alive.any():
+    if row is not None:
+        x, y = row[-1] - row[-3]
+        place, sides, turns = row[-1:], np.zeros(1), np.arctan2([y], [x])
+    else:
+        sides, turns = (a.ravel() for a in np.meshgrid(START_SIDES_CM, START_TURNS))
+        place = np.column_stack([np.full(len(sides), START_FORWARD_CM), sides])
+        alive = _reachable(cost, place)
+        place, sides, turns = place[alive], sides[alive], turns[alive]
+    if len(place) == 0:
         return np.empty((0, 2)), np.empty(0, bool)
-    place, sides, turns, alive = place[alive], sides[alive], turns[alive], alive[alive]
     walkers = np.arange(len(sides))
+    alive = np.ones(len(sides), bool)
     blind = np.zeros(len(sides), int)
-    started = np.zeros(len(sides), bool)
+    started = np.full(len(sides), row is not None)
     score = -SIDE_COST * np.abs(sides)
     places, seen, dash_seen = [], [], []
     for _ in range(MAX_STEPS):
@@ -464,16 +521,16 @@ def _walk(lines: _LineMap, cost: np.ndarray,
         place, turns = options[walkers, best], angles[walkers, best]
         rows, columns = rows[walkers, best], columns[walkers, best]
         ahead = np.column_stack([np.cos(turns), np.sin(turns)])
-        wall = lines.wall_point[rows, columns]
+        wall = lines.walls[lines.wall_id[rows, columns]]
         along = np.abs(((wall - place) * ahead).sum(1))
-        error = np.abs(lines.wall_cm[rows, columns] - half_cm)
+        error = np.abs(lines.wall_cm - half_cm)[rows, columns]
         on_dash = alive & (lines.dash_cm[rows, columns] < 0.5)
         beside = (along < MAX_ALONG_CM) & ~lines.at_end[rows, columns] & (error < MAX_WALL_COST)
         # The first wall beside the path must have the path and the car on the same side.
         same_side = ((CAR_MIDDLE - wall) * (place - wall)).sum(1) > 0
         alive &= started | ~beside | same_side
-        started |= alive & beside               # only a border shows that a road starts here
-        supported = alive & started & (beside | on_dash)
+        started |= alive & beside               # dashes alone are not a road
+        supported = alive & (on_dash | (started & beside))
         blind = np.where(supported, 0, blind + started)
         alive &= (blind <= MAX_BLIND_STEPS) & (started | (len(places) < MAX_START_STEPS))
         score += np.where(supported, 1 - np.minimum(price[walkers, best], 9) / 4,
@@ -483,9 +540,9 @@ def _walk(lines: _LineMap, cost: np.ndarray,
         dash_seen.append(on_dash)
         if not alive.any():
             break
-    winner = int(score.argmax())
+    winner = int(np.where(started, score, -np.inf).argmax())
     used = np.nonzero(np.array(seen)[:, winner])[0]
-    if len(used) == 0:
+    if len(used) == 0 or not started[winner]:
         return np.empty((0, 2)), np.empty(0, bool)
     keep = slice(used[0], used[-1] + 1)
     return _smooth(np.array(places)[keep, winner]), np.array(dash_seen)[keep, winner]
@@ -493,35 +550,12 @@ def _walk(lines: _LineMap, cost: np.ndarray,
 
 def _along_dashes(chain: list[Dash]) -> np.ndarray:
     """A path with a point every cm, from the first dash of the chain to the last."""
-    ends = np.vstack([dash.center + np.outer([-0.5, 0.5], dash.direction) * dash.length_cm
-                      for dash in chain])
+    if not chain:
+        return np.empty((0, 2))
+    ends = np.vstack([_ends(dash) for dash in chain])
     length = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(ends, axis=0), axis=1))])
     places = np.arange(0, length[-1], STEP_CM)
     return _smooth(np.column_stack([np.interp(places, length, ends[:, i]) for i in (0, 1)]))
-
-
-def _leaves(path: np.ndarray, dashes: np.ndarray) -> bool:
-    """Does the path go beside the dashes instead of over them?"""
-    if len(path) < 2:
-        return True
-    back = dashes[0] - dashes[min(3, len(dashes) - 1)]
-    back = np.arange(BEFORE_DASHES_CM, 0, -1)[:, None] * back / max(np.linalg.norm(back), 1e-6)
-    dashes = np.vstack([dashes[0] + back, dashes])
-    gaps = np.linalg.norm(dashes[:, None] - path[None], axis=2)
-    for gap in (gaps, gaps.T):                       # not where one of the two has ended
-        nearest = gap.argmin(1)
-        beside = (nearest > 0) & (nearest < gap.shape[1] - 1)
-        if (gap.min(1)[beside] > MAX_FROM_DASHES_CM).any():
-            return True
-    return False
-
-
-def _bordered(path: np.ndarray, walls: np.ndarray, half_cm: float) -> float:
-    """The share of a path along dashes that has a border on either side, not too near."""
-    if len(path) < MIN_PATH_POINTS:
-        return 0.0
-    gaps = np.stack(_edge_distances(path, walls, WIDEST * half_cm))
-    return float((np.isfinite(gaps) & (gaps > half_cm - WIDTH_TOLERANCE_CM)).any(0).mean())
 
 
 def _reachable(cost: np.ndarray, places: np.ndarray) -> np.ndarray:
@@ -561,8 +595,10 @@ def _between_borders(center: np.ndarray, left_cm: np.ndarray, right_cm: np.ndarr
                      half_cm: float) -> np.ndarray:
     """Move the path to midway between the two borders, where both are seen a lane apart."""
     pair = np.abs(left_cm + right_cm - 2 * half_cm) < MAX_WIDTH_ERROR_CM
-    shift = np.zeros(len(center))
-    shift[pair] = ((right_cm[pair] - left_cm[pair]) / 2).clip(-MAX_SHIFT_CM, MAX_SHIFT_CM)
+    if not pair.any():
+        return center
+    shift = ((right_cm[pair] - left_cm[pair]) / 2).clip(-MAX_SHIFT_CM, MAX_SHIFT_CM)
+    shift = np.interp(np.arange(len(center)), np.nonzero(pair)[0], shift)
     return _smooth(center + shift[:, None] * _right_of(center))
 
 
@@ -571,16 +607,16 @@ def _confidence(center: np.ndarray, left_cm: np.ndarray, right_cm: np.ndarray,
     """High for a long piece of road of the right width with both borders in view.
 
     on_dashes: the path was found along the dashes. They show the middle also where the road is
-    wider than usual, so one border that is not too near is enough.
+    wider or narrower than usual, so one border that is not much too near is enough.
     """
     sides = np.stack([left_cm, right_cm])
     seen = np.isfinite(sides)
-    error = np.where(seen, sides, half_cm) - half_cm
     if on_dashes:
-        error = np.where(seen, np.maximum(-error, 0), MAX_WIDTH_ERROR_CM).min(0)
+        too_near = np.maximum(half_cm - WIDTH_TOLERANCE_CM - sides, 0)
+        error = np.where(seen, too_near, MAX_WIDTH_ERROR_CM).min(0)
         error[~seen.any(0)] = 0                      # no_wall already lowers the score there
     else:
-        error = np.abs(error).max(0)
+        error = np.abs(np.where(seen, sides, half_cm) - half_cm).max(0)
     one_wall = np.where(dash_seen, ONE_WALL_AND_DASH_SCORE, ONE_WALL_SCORE)
     no_wall = np.where(dash_seen, DASH_SCORE, 0.0)
     proof = np.where(seen.all(0), 1.0, np.where(seen.any(0), one_wall, no_wall))
@@ -589,11 +625,18 @@ def _confidence(center: np.ndarray, left_cm: np.ndarray, right_cm: np.ndarray,
     return float(min(1.0, length / CONFIDENT_LENGTH_CM) * (proof * fit).mean())
 
 
-def _paint(center: np.ndarray, walls: np.ndarray, roi: np.ndarray, half_cm: float) -> np.ndarray:
-    """The road region: a brush of one lane width along the path, cut off at the walls."""
+def _paint(center: np.ndarray, sides: list[np.ndarray], walls: np.ndarray, roi: np.ndarray,
+           half_cm: float) -> np.ndarray:
+    """The road region: a brush of one lane width along the path, cut off at the walls.
+
+    sides: the areas between the path and the borders that are seen. The road can be wider there.
+    """
     brush = np.zeros(walls.shape, np.uint8)
     line = np.round(BirdsEyeView.to_pixels(center)).astype(np.int32)
     cv2.polylines(brush, [line], False, 1, round(2 * half_cm * PX_PER_CM))
+    for side in sides:
+        if len(side) >= 4:
+            cv2.fillPoly(brush, [np.round(BirdsEyeView.to_pixels(side)).astype(np.int32)], 1)
     region = (brush > 0) & roi & ~walls
     # Keep the largest piece: slivers behind a wall are not our road.
     x, y, w, h = cv2.boundingRect(brush)
@@ -607,21 +650,24 @@ def _paint(center: np.ndarray, walls: np.ndarray, roi: np.ndarray, half_cm: floa
 
 def _is_on_sheet(flat: np.ndarray, visible: np.ndarray, center: np.ndarray, left_cm: np.ndarray,
                  right_cm: np.ndarray) -> bool:
-    """Is the floor beside the walls the same color as the floor next to the dashes?
+    """Does the floor keep its color all the way from the dashes to the walls?
 
-    If not, the edge of the sheet lies between them, and this is not the road.
+    A sudden change is the edge of the sheet, so this is not the road. A slow one is only shade.
     """
     normal = _right_of(center)
     steps = 0
     for sign, wall_cm in ((-1, left_cm), (1, right_cm)):
         by_wall = np.isfinite(wall_cm) & (wall_cm > BESIDE_DASH_CM + BESIDE_WALL_CM)
-        middle = center[by_wall] + sign * BESIDE_DASH_CM * normal[by_wall]
-        offset = sign * (wall_cm[by_wall, None] - BESIDE_WALL_CM)
-        beside = center[by_wall] + offset * normal[by_wall]
-        both = _inside(visible, middle) & _inside(visible, beside)
-        if not both.any():
+        share = np.linspace(0, 1, COLOR_SAMPLES)[:, None]
+        offsets = BESIDE_DASH_CM + share * (wall_cm[by_wall] - BESIDE_WALL_CM - BESIDE_DASH_CM)
+        places = center[by_wall] + sign * offsets[..., None] * normal[by_wall]
+        inside = _inside(visible, places.reshape(-1, 2)).reshape(offsets.shape).all(0)
+        if not inside.any():
             continue
-        colors = [flat[rows, columns].astype(int) for columns, rows
-                  in (_pixels(middle[both]), _pixels(beside[both]))]
-        steps = max(steps, np.mean(np.abs(colors[0] - colors[1]).max(1) > MAX_COLOR_STEP))
+        columns, rows = _pixels(places[:, inside].reshape(-1, 2))
+        colors = flat[rows, columns].astype(int).reshape(COLOR_SAMPLES, -1, 3)
+        colors = np.concatenate([colors[:1], colors, colors[-1:]])
+        colors = np.median([colors[:-2], colors[1:-1], colors[2:]], axis=0)    # no thin lines
+        change = np.abs(colors[2:] - colors[:-2]).max(axis=(0, 2))
+        steps = max(steps, np.mean(change > MAX_COLOR_STEP))
     return steps < MAX_OFF_SHEET_SHARE

@@ -18,7 +18,7 @@ import numpy as np
 
 from src.perception.bev import FAR_CM, PX_PER_CM
 
-MAX_LINE_WIDTH_CM = 1.3        # a wider dark area is a shadow or a thing, not a line
+MAX_LINE_WIDTH_CM = 1.8        # a wider dark area is a shadow or a thing. Far lines look this wide
 MIN_INK = 0.22                 # for a sure pixel. Higher is less sensitive
 INK_SQUARE_PX = 7
 FADE_CM, SURE_DARKNESS = (12.0, 32.0), (0.5, 0.25)  # for a sure pixel, near and far

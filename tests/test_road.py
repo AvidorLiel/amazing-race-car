@@ -173,7 +173,7 @@ def test_road_is_found_before_the_car_moves(config, half_camera, track, theme, b
     truth = Bench(half_camera, track).truth(0, sim.ground_truth().pose)
     for _ in range(4):
         road = segmenter.segment(view.warp(sim.read()[1]), view)
-        assert road.found and road.confidence > 0.6
+        assert road.found and road.confidence > 0.5      # the driver asks for 0.5
         assert gaps(road.center, truth).max() < 1.0
 
 
@@ -280,6 +280,82 @@ def test_long_dash_is_not_a_border(half_camera, bare_track):
     assert np.abs(road.center[:, 1]).max() < 0.5
     assert np.abs(road.left[:, 1] + 6).max() < 0.7
     assert np.abs(road.right[:, 1] - 6).max() < 0.7
+
+
+def look_at(camera, lines, shade=0):
+    """The road in a flat picture, drawn from marker lines given as (forward, right) in cm.
+
+    shade: how much darker the sheet gets from the left edge of the picture to the right one.
+    """
+    view = BirdsEyeView(camera, (camera.width_px, camera.height_px))
+    flat = np.full((*view.visible.shape, 3), 210.0)
+    flat -= np.linspace(0, shade, flat.shape[1])[None, :, None]
+    flat = flat.astype(np.uint8)
+    for line in lines:
+        points = np.round(BirdsEyeView.to_pixels(np.array(line, float))).astype(np.int32)
+        cv2.polylines(flat, [points], False, (28, 22, 35), 5)
+    segmenter = RoadSegmenter(camera, 12.0)
+    return segmenter.segment(flat, view), segmenter.dashes
+
+
+def borders(left_cm, right_cm):
+    return [[(7, -left_cm), (38, -left_cm)], [(7, right_cm), (38, right_cm)]]
+
+
+def test_long_dashes_that_end_in_the_picture_are_dashes(config):
+    """On our white board some are 7 cm long. Taken for a border, they moved the road aside."""
+    marks = [[(11, 0.5), (18, 0.5)], [(20, 0.5), (27, 0.5)]]
+    road, dashes = look_at(config.camera, borders(6, 6) + marks)
+    assert len(dashes) == 2
+    assert np.abs(road.center[:, 1]).max() < 1.0 and road.confidence > 0.8
+
+
+def test_far_dashes_that_melt_into_one_long_mark_are_dashes(config):
+    marks = [[(10, 0), (13, 0)], [(15, 0), (30, 0)]]
+    road, dashes = look_at(config.camera, borders(6, 6) + marks)
+    assert len(dashes) == 2
+    assert np.abs(road.center[:, 1]).max() < 0.7 and road.confidence > 0.8
+
+
+def test_a_border_with_holes_is_not_a_row_of_dashes(config):
+    """Its pieces are as long as dashes, but on the other side of the lane there is no border."""
+    pieces = [[(9, -6), (18, -6)], [(20, -6), (28, -6)]]
+    road, dashes = look_at(config.camera, pieces)
+    assert dashes == ()
+    assert not road.found or np.abs(road.center[:, 1]).max() < 1.0
+
+
+def test_a_narrow_road_with_dashes_is_trusted(config):
+    """In the bends of our pink board the road is 9 cm wide. The trust fell there to 0.2, so the
+    car stopped steering in the middle of the bend."""
+    marks = [[(10, 0), (12, 0)], [(14, 0), (16, 0)], [(18, 0), (20, 0)], [(22, 0), (24, 0)]]
+    road, _ = look_at(config.camera, borders(4.5, 4.5) + marks)
+    assert road.confidence > 0.8
+
+
+def test_the_region_reaches_the_borders_of_a_wide_road(config):
+    """In the bends of our white board the road is up to 20 cm wide."""
+    marks = [[(10, 0), (12, 0)], [(14, 0), (16, 0)], [(18, 0), (20, 0)], [(22, 0), (24, 0)]]
+    road, _ = look_at(config.camera, borders(8, 9) + marks)
+    rows, columns = np.nonzero(road.mask)
+    ahead, side = BirdsEyeView.to_floor(np.column_stack([columns, rows])).T
+    across = side[np.abs(ahead - 20) < 0.5]
+    assert across.min() == pytest.approx(-8, abs=0.5)
+    assert across.max() == pytest.approx(9, abs=0.5)
+
+
+def test_shade_is_not_the_edge_of_the_board(config):
+    marks = [[(10, 0), (12, 0)], [(14, 0), (16, 0)], [(18, 0), (20, 0)], [(22, 0), (24, 0)]]
+    road, _ = look_at(config.camera, borders(6, 6) + marks, shade=130)
+    assert road.found and np.abs(road.center[:, 1]).max() < 0.7
+
+
+def test_the_row_of_dashes_does_not_jump_to_the_next_lane(config):
+    """Our last dash is followed by dashes of the next lane, in front and to the left."""
+    ours = [[(10, 0), (13, 0)], [(15, 0), (18, 0)]]
+    next_lane = [[(23, -7), (26, -7)], [(28, -7), (31, -7)]]
+    road, _ = look_at(config.camera, borders(4, 6) + ours + next_lane)
+    assert np.abs(road.center[:, 1]).max() < 1.5
 
 
 def test_one_border_is_enough_but_less_certain(half_camera, bare_track):

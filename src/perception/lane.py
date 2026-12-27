@@ -14,8 +14,9 @@ from src.perception.ink import MIN_INK, find_ink
 DASH_LENGTH_CM = (0.9, 5.5)
 MAX_DASH_WIDTH_CM = 1.5
 MIN_ELONGATION = 1.3
-LINK_CM = (1.5, 8.0)
+LINK_CM = (1.5, 10.0)
 MAX_BEND = math.radians(50)
+MAX_JUMP = math.radians(20)
 MAX_SEED_SIDE_CM = 12.0
 CAR_NOSE = np.array([5.5, 0.0])
 RAY_ANGLES = np.radians(np.arange(-48, 49, 2))
@@ -181,6 +182,10 @@ def _pick(dashes: list[Dash], origin: np.ndarray, heading: np.ndarray, walls: np
             bend_out, bend_in = _angle(heading, toward), _angle(toward, direction)
             if not LINK_CM[0] <= distance <= LINK_CM[1] or max(bend_out, bend_in) > MAX_BEND:
                 continue
+            # A road goes on turning the same way. There and back is a jump to another line.
+            if _turns(heading, toward) * _turns(toward, direction) < 0 and \
+                    min(bend_out, bend_in) > MAX_JUMP:
+                continue
             cost = distance * (1 + bend_out + bend_in)
         if cost < best_cost and not _crosses(walls, origin, dash.center):
             best, best_cost = Dash(dash.center, direction, dash.length_cm), cost
@@ -219,6 +224,11 @@ def _wall_path(walls: np.ndarray, visible: np.ndarray, camera_cm: float,
     normal = np.column_stack([-tangent[:, 1], tangent[:, 0]])
     toward_car = np.sign(((camera - line) * normal).sum(1, keepdims=True))
     return line + normal * toward_car * half_lane_cm
+
+
+def _turns(a: np.ndarray, b: np.ndarray) -> float:
+    """Positive if b is to the right of a, negative if it is to the left."""
+    return float(a[0] * b[1] - a[1] * b[0])
 
 
 def _angle(a: np.ndarray, b: np.ndarray) -> float:
