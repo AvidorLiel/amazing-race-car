@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ctypes
+import math
 import os
 import sys
 import threading
@@ -16,6 +17,8 @@ from src.car.link import LinkConfig
 
 RETRY_S = 0.5
 OPEN_TIMEOUT_MS, READ_TIMEOUT_MS = 5000, 2000
+GAP_S = 0.1            # a frame that comes later than this after the last one was held up on the way
+CATCH_UP_S = 0.02      # and newer ones are right behind it
 
 
 class VideoLostError(TimeoutError):
@@ -71,6 +74,7 @@ class CameraStream:
         self._open, self._fps, self._timeout_s = open_capture, fps, timeout_s
         self._news = threading.Condition()
         self._latest: tuple[float, np.ndarray] | None = None
+        self._returned_s = -math.inf
         self._closing = threading.Event()
         self._thread = threading.Thread(target=self._pump, name="camera", daemon=True)
         self._thread.start()
@@ -85,12 +89,20 @@ class CameraStream:
         return self._fps
 
     def read(self, timeout_s: float | None = None) -> tuple[float, np.ndarray]:
-        """Wait for a frame that was not returned before. Raises VideoLostError."""
+        """Wait for a frame that was not returned before. Raises VideoLostError.
+
+        Wi-Fi holds frames up and then delivers them all together, the oldest first. In our recorded
+        race the first one after a gap showed the car as it was 0.1 s before. A driver that takes it for
+        new thinks that it left the road. So after a gap, wait a moment more and take the newest one.
+        """
         with self._news:
             wait = self._timeout_s if timeout_s is None else timeout_s
             if not self._news.wait_for(lambda: self._latest is not None, wait):
                 raise VideoLostError(f"no new frame for {wait:.1f} s")
+            if self._latest[0] - self._returned_s > GAP_S:
+                self._news.wait_for(self._closing.is_set, CATCH_UP_S)
             latest, self._latest = self._latest, None
+            self._returned_s = latest[0]
             return latest
 
     def close(self) -> None:

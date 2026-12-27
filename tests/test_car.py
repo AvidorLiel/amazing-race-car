@@ -319,6 +319,20 @@ def test_only_the_newest_frame_is_returned_once():
             stream.read()
 
 
+def test_after_a_gap_the_newest_frame_is_taken_and_not_the_first():
+    """Wi-Fi holds frames up and then delivers them all together, the oldest first."""
+    frames = [np.full((2, 2, 3), n, np.uint8) for n in range(4)]
+
+    class HeldUp(ScriptedCapture):
+        def read(self):
+            time.sleep(0.15 if len(self.frames) == 3 else 0.003)
+            return super().read()
+
+    with CameraStream(lambda: HeldUp(list(frames)), 25, 0.5) as stream:
+        assert stream.read()[1][0, 0, 0] == 0
+        assert stream.read()[1][0, 0, 0] == 3
+
+
 def test_video_reconnects():
     frame = np.zeros((4, 4, 3), np.uint8)
     with CameraStream(lambda: ScriptedCapture([frame]), 25, 0.1) as stream:
