@@ -29,6 +29,7 @@ SINGLE_DASH_TOLERANCE_CM = 2.0
 KEEP_BEHIND_CM = 6.0
 CORNER_SIDE_SHARE = 0.35
 MIN_GOAL_SHARE = 0.6
+MOVE_STEP_S, MOST_STEPS = 0.01, 200
 
 
 @dataclass(frozen=True)
@@ -131,8 +132,14 @@ class LaneDriver:
         self._path, self._seen_s = np.empty((0, 2)), -math.inf
 
     def _move_to(self, time_s: float) -> None:
-        if time_s > self._motion.time_s:
-            self._motion.step(time_s - self._motion.time_s)
+        """In small steps, so that every command acts from its own moment, also when a picture is late.
+
+        Not more than MOST_STEPS: at the first picture the clock may already show days.
+        """
+        wait_s = time_s - self._motion.time_s
+        steps = min(MOST_STEPS, math.ceil(wait_s / MOVE_STEP_S))
+        for _ in range(steps):
+            self._motion.step(wait_s / steps)
 
     def view(self, frame: np.ndarray) -> BirdsEyeView:
         return self._detector.view(frame)

@@ -10,6 +10,7 @@ from src.core.road import Road, SpeedPlan
 from src.core.types import Pose
 from src.planning.speed_profile import load_race_config
 from src.sim.camera import GroundCamera
+from src.sim.car import CarModel
 from src.sim.simulator import Simulator
 from src.sim.track import random_variation
 from tests.conftest import ROOT
@@ -264,6 +265,33 @@ def test_memory_bridges_a_short_gap_then_the_car_stops(world, race, track):
     for k in range(3, 40):
         _, speed = driver.decide(k / FPS, blank)
     assert speed == 0
+
+
+def test_the_first_picture_is_quick_also_when_the_computer_was_on_for_a_day(world, race, track,
+                                                                           monkeypatch):
+    """The clock of the computer does not start at zero. Small steps from there would freeze the driver."""
+    steps, step = [], CarModel.step
+    monkeypatch.setattr(CarModel, "step", lambda self, dt: steps.append(dt) or step(self, dt))
+    frame, driver = picture(world, track), racer(world, race)
+    steps.clear()
+    driver.decide(24 * 3600.0, frame)
+    assert driver._motion.time_s == pytest.approx(24 * 3600.0)
+    assert len(steps) < 1000
+
+
+def test_the_car_knows_where_it_is_also_when_a_picture_is_late(world, race):
+    """A command acts only after the delay. In a gap of 0.3 s it must not count from the start."""
+    driver, car = racer(world, race), CarModel(world.car, Pose(0, 0, 0))
+    for model in (driver._motion, car):
+        for _ in range(20):
+            model.command(50, 40)
+            model.step(0.05)
+        model.command(100, 40)
+    driver._move_to(1.3)
+    while car.time_s < 1.3:
+        car.step(0.002)
+    assert np.linalg.norm(driver._motion.pose.position() - car.pose.position()) < 0.3
+    assert abs(math.degrees(driver._motion.pose.heading - car.pose.heading)) < 1.5
 
 
 def test_speed_limit_is_obeyed(world, race, track):
