@@ -77,7 +77,7 @@ def test_camera_geometry_matches_pinhole_math(config):
 
 def test_object_on_the_right_appears_on_the_right(config):
     sheet = np.full((400, 400, 3), 255, np.uint8)
-    sheet[220:240, 250:300] = 0  # ahead of and to the right of a car facing +x
+    sheet[220:240, 350:390] = 0  # 15 to 19 cm ahead of a car facing +x, and to its right
     frame = GroundCamera(config.camera).render(sheet, 10, Pose(20, 20, 0))
     _, columns = np.nonzero(frame.max(axis=2) < 30)
     assert len(columns) > 0

@@ -96,7 +96,7 @@ def test_the_edge_of_the_picture_is_not_a_line(picture):
 PENCIL_LINES = [[(1150, 712), (1180, 690), (1195, 678)],
                 [(440, 715), (480, 695), (530, 668), (580, 643), (620, 620)]]
 BORDER = [(200, 558), (400, 535), (600, 512), (800, 488), (1000, 462)]
-DASHES = [(990, 668), (1090, 560), (1172, 509), (1230, 480)]
+DASHES = [(990, 668), (1090, 560), (1172, 509)]    # the next one is in the dark corner of the screen
 
 
 @pytest.mark.parametrize("name", ["pencil_1", "pencil_2"])

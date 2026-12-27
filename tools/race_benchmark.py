@@ -22,7 +22,7 @@ import cv2
 from src.control.lane_driver import LaneDriver, load_driver_config, with_speed
 from src.control.race_driver import RaceDriver
 from src.control.recovery import SafeRaceDriver, load_recovery_config
-from src.core.config import CarConfig, SimConfig, load_config
+from src.core.config import CameraConfig, CarConfig, SimConfig, load_config
 from src.planning.speed_profile import RaceConfig, load_race_config
 from src.sim.simulator import Simulator
 from src.sim.track import Track, load_track, random_variation
@@ -76,14 +76,16 @@ def believed_config(circle_right_cm: float, circle_left_cm: float,
                     top_speed_cm_s: float = 47.0) -> SimConfig:
     """Half resolution, which is faster, and the asked turning circles."""
     config = load_config("configs/sim.yaml")
-    c = config.camera
-    camera = replace(c, width_px=c.width_px // 2, height_px=c.height_px // 2, fx_px=c.fx_px / 2,
-                     fy_px=c.fy_px / 2, cx_px=c.cx_px / 2, cy_px=c.cy_px / 2)
     wheelbase = config.car.wheelbase_cm
     car = replace(config.car, max_speed_cm_s=top_speed_cm_s,
                   max_steer_right_deg=steer_deg(circle_right_cm, wheelbase),
                   max_steer_left_deg=steer_deg(circle_left_cm, wheelbase))
-    return replace(config, camera=camera, car=car)
+    return replace(config, camera=half_resolution(config.camera), car=car)
+
+
+def half_resolution(c: CameraConfig) -> CameraConfig:
+    return replace(c, width_px=c.width_px // 2, height_px=c.height_px // 2, fx_px=c.fx_px / 2,
+                   fy_px=c.fy_px / 2, cx_px=c.cx_px / 2, cy_px=c.cy_px / 2)
 
 
 def true_car(car: CarConfig, wrong: dict[str, float]) -> CarConfig:

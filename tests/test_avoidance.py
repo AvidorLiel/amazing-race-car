@@ -70,7 +70,9 @@ def test_kind_and_place_are_measured(half, settings, track, theme, kind, along, 
     left, top, right_px, bottom = found[0].box
     assert 0 <= left < right_px < 640 and 0 <= top < bottom < 360
     taller_than_the_lens = kind != "ramp"
-    assert (top < half.camera.cy_px) == taller_than_the_lens
+    camera = half.camera
+    horizon = camera.cy_px - camera.fy_px * np.tan(np.radians(camera.pitch_down_deg))
+    assert (top < horizon) == taller_than_the_lens
     assert covered.any()
 
 

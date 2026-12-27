@@ -2,6 +2,8 @@
 
     python -m tools.sim_race                       60 s on pink_1
     python -m tools.sim_race --reverse --speed 60
+    python -m tools.sim_race --our-car --track white_1 --speed 40
+                                                   the car we measured, on our white board
     python -m tools.sim_race --circle 26           a car that turns in a 26 cm circle
     python -m tools.sim_race --cuts 1              the video is cut every few seconds
     python -m tools.sim_race --pencil 1            a pencil sketch is still visible on the sheet
@@ -19,13 +21,16 @@ from pathlib import Path
 import numpy as np
 
 from src.car.session import describe
-from src.core.config import SimConfig, load_config
+from src.core.config import SimConfig, as_real_car, load_config
 from src.perception.overlay import draw_race
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.pencil import pencil_sketch
 from src.sim.simulator import SHEET_PX_PER_CM, Simulator
 from src.sim.track import Track, load_track, random_variation
 from src.web.drivers import HeldButtons, build_driver
+
+
+OUR_FPS = 18.0                  # [measured] pictures a second in the drives of 27.12
 
 
 @dataclass(frozen=True)
@@ -73,6 +78,12 @@ def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
     return Race(state.progress_cm / track.length_cm, tuple(lap_times), exits, backed_up)
 
 
+def our_car(config: SimConfig) -> SimConfig:
+    """The simulated car with everything that we measured on the real one."""
+    real = as_real_car(config, "configs/real.yaml")
+    return replace(real, camera=replace(real.camera, fps=OUR_FPS))
+
+
 def missing_pictures(count: int, fps: float, cuts: int | None) -> np.ndarray:
     """Which pictures never arrive. cuts: seed of random cuts of 0.2 to 0.9 s, or None."""
     missing = np.zeros(count, bool)
@@ -91,13 +102,16 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=80.0, help="speed limit in %%")
     parser.add_argument("--seconds", type=float, default=60.0)
     parser.add_argument("--reverse", action="store_true", help="drive the lap the other way")
-    parser.add_argument("--track", default="pink_1", help="pink_1 or white_1 (our own board)")
+    parser.add_argument("--track", default="pink_1", help="pink_1, pink_2 or white_1")
     parser.add_argument("--variation", type=int, help="seed of a random sheet")
+    parser.add_argument("--our-car", action="store_true", help="the car we measured (real.yaml)")
     parser.add_argument("--circle", type=float, help="turning circle in cm, instead of sim.yaml")
     parser.add_argument("--cuts", type=int, help="cut the video now and then: seed of the cuts")
     parser.add_argument("--pencil", type=int, help="draw a pencil sketch: seed of the sketch")
     args = parser.parse_args()
     config, track = load_config("configs/sim.yaml"), load_track(f"tracks/{args.track}.yaml")
+    if args.our_car:
+        config = our_car(config)
     if args.circle:
         angle = math.degrees(math.atan(2 * config.car.wheelbase_cm / args.circle))
         config = replace(config, car=replace(config.car, max_steer_left_deg=angle,

@@ -15,9 +15,16 @@ def config():
 
 
 @pytest.fixture(scope="session")
+def other_camera(config):
+    """The camera angle we guessed before we measured our own. The places in the pictures of the
+    course, which are from other cars, were written down with it."""
+    return replace(config.camera, fx_px=557, fy_px=557, height_cm=3.1, pitch_down_deg=-1.5)
+
+
+@pytest.fixture(scope="session")
 def small_config(config):
     """Quarter resolution, no noise: fast and exact."""
-    camera = replace(config.camera, width_px=320, height_px=180, fx_px=139, fy_px=139,
+    camera = replace(config.camera, width_px=320, height_px=180, fx_px=158, fy_px=158,
                      cx_px=160, cy_px=90)
     return replace(config, camera=camera, image=replace(config.image, noise_std=0, blur_px=0))
 

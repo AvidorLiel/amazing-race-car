@@ -34,13 +34,12 @@ link:
 
 # Where the real car differs from the simulated one: any value of `car` in configs/sim.yaml.
 car:
-  command_latency_s: 0.23    # [measured] from the camera to the wheels, in two recorded drives of 27.12
+  command_latency_s: 0.21    # [measured] from the camera to the wheels, in two recorded drives of 27.12
   max_speed_cm_s: 70.0       # [estimated] a phone video of 27.12 shows about 34 cm/s on the straight, with
                              # --speed 40 as far as we know. While driving, the camera corrects this number
-  # Not measured yet with the full range of the wheels. Two other teams got circles of 20 to 26 cm with
-  # this model. On 27.12 the wheel of our car swung from side to side on a straight, more each time. In the
-  # simulator that happens when the car turns more sharply than believed (believed 26, real 18 or 20), and
-  # stops with 21. If the car swings again, raise both angles by 2. If it turns too little in bends, go
-  # back to 17.1. Better: measure the circle. Angle = atan(8 / circle in cm).
-  max_steer_left_deg: 20.9   # [ASSUMED] circle of 21 cm
-  max_steer_right_deg: 20.9  # [ASSUMED] circle of 21 cm
+  # From the recorded drives of 27.12, with the full range of the wheels: a circle of 27.5 cm to the
+  # right and 39 cm to the left. How: docs/real-car.md. So drive clockwise. In the simulator a car that
+  # turns more sharply than this (20 to 30 cm) drives well with these numbers too. A car that turns more
+  # sharply to the LEFT must drive the other way around. Angle = atan(8 / circle in cm).
+  max_steer_left_deg: 11.6   # [measured] 37 cm in one drive, 42 cm in another
+  max_steer_right_deg: 16.2  # [measured] 27 to 28.5 cm

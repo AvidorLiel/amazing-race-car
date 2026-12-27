@@ -1,7 +1,12 @@
+import os
+from dataclasses import replace
+
 import cv2
 import numpy as np
 import pytest
 
+from src.sim.simulator import Simulator
+from tools import camera_angle
 from tools.calibrate_camera import calibrate
 from tools.measure_sheet import flatten, load_image, measure
 
@@ -72,3 +77,34 @@ def test_calibration_recovers_a_known_lens():
 def test_too_few_views_is_an_error():
     with pytest.raises(ValueError, match="different views"):
         calibrate([np.zeros((100, 100, 3), np.uint8)], (9, 6), 2.5)
+
+
+@pytest.mark.parametrize("true_deg", [-3.5, -0.5])
+def test_camera_angle_is_measured_from_the_borders_of_a_straight(config, white_track, true_deg):
+    """The settings say -3.5. The angle of the simulated camera is found, whatever it is."""
+    camera = config.camera
+    sim = Simulator(replace(config, camera=replace(camera, pitch_down_deg=true_deg)), white_track)
+    frames = []
+    for _ in range(40):
+        frames.append(sim.read()[1])
+        sim.send(50, 40)
+    angles = camera_angle.measure(frames, camera, lane_cm=12.0)
+    assert len(angles) >= camera_angle.MIN_PICTURES
+    assert np.median(angles) == pytest.approx(true_deg, abs=0.5)
+
+
+def test_camera_angle_takes_the_last_drive(tmp_path):
+    for number, name in enumerate(["20261227-020000", "20261227-013000", "overlay-4"]):
+        (tmp_path / name).mkdir()
+        video = tmp_path / name / ("raw.mp4" if number < 2 else "overlay.mp4")
+        video.touch()
+        os.utime(video, (1000 - number, 1000 - number))
+    assert camera_angle.last_drive(tmp_path).parent.name == "20261227-020000"
+    with pytest.raises(SystemExit, match="No recorded drive"):
+        camera_angle.last_drive(tmp_path / "overlay-4")
+
+
+def test_camera_angle_advice():
+    assert "Nothing to change" in camera_angle.advice([-3.0] * 20, -3.5)
+    assert "pitch_down_deg: -0.6" in camera_angle.advice([-0.6] * 20, -3.5)
+    assert "Only 3 pictures" in camera_angle.advice([-0.6] * 3, -3.5)
