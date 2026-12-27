@@ -15,6 +15,7 @@ from src.sim.simulator import Simulator
 from src.sim.track import load_track
 from tests.conftest import ROOT
 from tests.test_race_driver import FakeSegmenter, picture, straight
+from tests.test_late_video import NIGHT
 from tools.sim_race import our_car
 
 
@@ -209,6 +210,7 @@ def test_it_gets_back_however_slowly_it_backs_up(config, rules, backward_cm_s):
     """In our recordings the car backed up at 4 to 16 cm/s, every time different. The driver thinks 10.
     When it believed its own guess, it stopped again and again at the same place and gave up."""
     config = our_car(replace(config, camera=car_that_turns(config, 20).camera))
+    config = replace(config, car=replace(config.car, **NIGHT))
     sim = Simulator(replace(config, car=replace(config.car, backward_cm_s=backward_cm_s)),
                     load_track(ROOT / "tracks" / "pink_2.yaml").reversed())
     seen = drive(sim, make(SafeRaceDriver, config, rules, speed_pct=40), 400)

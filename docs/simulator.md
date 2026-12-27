@@ -71,7 +71,7 @@ The real car does not use obstacle avoidance yet.
 ## Turning circle
 
 `configs/sim.yaml` is an ideal car with a full-lock circle of 20 cm. The numbers of our real car are in the `car`
-part of `configs/real.yaml`: 27.5 cm to the right and about 39 cm to the left. `--our-car` uses them. What happens
+part of `configs/real.yaml`: 22 cm to the right and 25 cm to the left. `--our-car` uses them. What happens
 with wider circles is in [benchmark/race.md](benchmark/race.md#what-the-results-depend-on).
 
 ## Not included yet

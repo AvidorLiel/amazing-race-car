@@ -79,6 +79,8 @@ car never drives faster than it can see.
 **6. The wheel (pure pursuit).** Pick the point of the line 6.5 cm away, and turn the wheels to the circle that
 passes through it: `angle = atan(2 * wheelbase * sin(a) / distance)`, where `a` is the direction to the point.
 Commands take time to arrive, so we aim from where the car *will be*, not from where the picture was taken.
+If the wheels turn more than the settings say, every correction is too strong: the car is on the other side before it
+can stop, and corrects back. That is [the zigzag of 27 December](benchmark/race.md#the-zigzag-of-27-december).
 
 **7. Recovery.** A little over the border, but the way ahead leads back onto the road within 10 cm: just drive on, slowly.
 Off the road with no such way, or blind for 0.12 s: stop and look again. If the car stands on the road, or now sees a way back, drive on.

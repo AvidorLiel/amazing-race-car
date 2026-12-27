@@ -144,7 +144,32 @@ good or a little better than without it (26 December).
 (true 0.82) and 1.16 to 1.17 (true 1.12). A little too high is the safe side. On the recordings of our four drives it says
 34, 32, 20 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 32, 20 and 18.
 
+## The zigzag of 27 December
+
+In our drive of 17:00 the car went around the board, but it swung from side to side the whole time, also on the straight.
+The wheel changed side 1.1 to 1.4 times a second. In the good race of the night it was 0.3 to 0.9. The road was marked
+correctly in the pictures, so the problem was the steering.
+
+The pictures also show how much the car turned after each command. With half a turn of the wheel it turned about 1.5 times as
+much as the settings said, as if its wheels could turn 19 degrees to the left and 22 to the right, and not 11.6 and 16.2.
+So every correction was too strong. And the wheels answer only after 0.2 s, so the car was already on the other side
+when the next correction came.
+
+So only these two numbers changed, in `configs/real.yaml`: 18 and 20 degrees, between full lock and half. A simulated car
+that turns 19 and 22 degrees, white board, 40%, late pictures, 12 s each, two drives in each direction:
+
+| Settings | The wheel changes side, times a second | Lane exits | Backed up | Laps |
+| --- | --- | --- | --- | --- |
+| 11.6 and 16.2, before | 1.00, 1.08, 0.83, 0.83 | 2 | 0 | 1.09 to 1.13 |
+| 18 and 20, now | 0.25, 0.33, 0.17, 0.00 | 0 | 0 | 1.03 to 1.06 |
+
+Some of these changes are needed: the board has bends to both sides. `test_the_car_of_the_afternoon_does_not_zigzag` keeps it so.
+Aiming farther ahead (`lookahead_cm: 8`) calmed the car too. But then a fast simulated car left the lane in a bend, so it stays at 6.5.
+**Not driven yet on the real car.**
+
 ## Our own car
+
+The simulated races of this section were driven with the numbers of the night: 11.6 and 16.2 degrees.
 
 The recorded race of 27 December ([race 1](../races/real-car-1)): white board, 40%, 5 laps in the first minute, laps of 10.0
 to 12.7 s, 11.2 s on average.

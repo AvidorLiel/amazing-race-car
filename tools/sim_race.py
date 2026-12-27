@@ -28,6 +28,7 @@ import numpy as np
 from src.car.broken_picture import is_broken
 from src.car.session import describe
 from src.core.config import SimConfig, as_real_car, load_config
+from src.core.types import WHEEL_STRAIGHT
 from src.perception.overlay import draw_race
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.late_video import MOTOR_S, BrokenVideo, LateVideo, recorded_hold_ups
@@ -38,6 +39,7 @@ from src.web.drivers import HeldButtons, build_driver
 
 
 OUR_FPS = 18.0                  # [measured] pictures a second in the drives of 27.12
+SWING_PCT = 15.0                # the wheel is on a side when it is this far from straight
 
 
 @dataclass(frozen=True)
@@ -46,6 +48,7 @@ class Race:
     lap_times: tuple[float, ...]
     lane_exits: int
     backed_up: int
+    swings: int                 # how many times the wheel went from one side to the other
 
 
 class SteadyVideo:
@@ -71,10 +74,12 @@ class SteadyVideo:
 def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
          folder: Path | None = None, cuts: int | None = None, pencil: int | None = None,
          late: int | None = None, full_speed_cm_s: float | None = None,
-         broken: int | None = None) -> Race:
-    """full_speed_cm_s: what the car really drives at 100%. The driver knows only the settings."""
+         broken: int | None = None, really: dict[str, float] | None = None) -> Race:
+    """full_speed_cm_s: what the car really drives at 100%. really: other values of the car that differ
+    from the settings. The driver knows only the settings."""
     sheet = None if pencil is None else pencil_sketch(track, SHEET_PX_PER_CM, pencil)
-    car = replace(config.car, max_speed_cm_s=full_speed_cm_s or config.car.max_speed_cm_s)
+    car = replace(config.car, max_speed_cm_s=full_speed_cm_s or config.car.max_speed_cm_s,
+                  **(really or {}))
     if late is not None:
         car = replace(car, command_latency_s=MOTOR_S)
     sim = Simulator(replace(config, car=car), track, sheet)
@@ -86,12 +91,16 @@ def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
     recorder = RunRecorder(folder, sim.fps(), wait=True) if folder else None
     lap_times: list[float] = []
     lap_start, exits, backed_up, was_out, was_back = 0.0, 0, 0, False, False
+    swings, side = 0, 0
     try:
         while (news := video.read()) is not None:
             time_s, frame = news
             blind = frame is None or is_broken(frame)
             wheel, speed = driver.coast(time_s) if blind else driver.decide(time_s, frame)
             video.send(wheel, speed)
+            if speed > 0 and abs(wheel - WHEEL_STRAIGHT) > SWING_PCT:
+                now = 1 if wheel > WHEEL_STRAIGHT else -1
+                swings, side = swings + (now == -side), now
             if recorder and frame is not None:
                 recorder.add(time_s, frame, draw_race(frame, driver, wheel, speed), wheel, speed,
                              describe(driver, frame, armed=True))
@@ -107,7 +116,7 @@ def race(config: SimConfig, track: Track, speed_pct: float, seconds: float,
             recorder.close()
     if recorder and recorder.error:
         raise OSError(recorder.error)
-    return Race(state.progress_cm / track.length_cm, tuple(lap_times), exits, backed_up)
+    return Race(state.progress_cm / track.length_cm, tuple(lap_times), exits, backed_up, swings)
 
 
 def our_car(config: SimConfig) -> SimConfig:
@@ -162,6 +171,7 @@ def main() -> None:
     print("lap times      " + ", ".join(f"{t:.1f}" for t in result.lap_times) + " s")
     print(f"lane exits     {result.lane_exits}")
     print(f"backed up      {result.backed_up} times")
+    print(f"wheel changed side {result.swings} times")
     print(f"saved {folder}")
 
 

@@ -28,6 +28,9 @@ Turning circle to steering angle: `angle = atan(2 * 4.0 / diameter_cm)`, in degr
 `max_steer_left_deg` and `max_steer_right_deg` in the `car` part of `configs/real.yaml`. 20 cm is about
 22 degrees. That part holds what differs between the real car and the simulated one.
 
+**It swings from side to side on a straight?** Its wheels turn more than these two numbers say, so every correction is
+too strong. Raise both by 2 degrees and try again. If it turns too little in the bends, they are too high.
+
 ## Power and delay
 
 Three things made the first runs slow and late. All were found on 27 December. With the changes the car drove
@@ -58,6 +61,7 @@ road, and the recordings showed why: the camera angle in the settings was a gues
 | Zoom (focal length) and height | The road is 12 cm wide by hand. And from one picture to the next, all lines on the floor must move together, like one stiff drawing | 557 pixels, 3.1 cm | 632 pixels, 3.18 cm |
 | Turning circle, right | How much that drawing turns for each centimeter, with the wheel at 100 | 21 cm (guess) | 27.5 cm |
 | Turning circle, left | The same, with the wheel at 0 | 21 cm (guess) | 37 to 45 cm, in four drives |
+| Both, in the afternoon | The same, and also with half a turn of the wheel | | 26 cm left, 25 cm right. Half a turn did more: like 23 and 20 cm |
 | Delay | The time from a change of the wheel command until the picture turns | 0.23 s | 0.18 to 0.21 s, in four drives |
 | Speed at 40% | How far that drawing moves in a second | 28 cm/s (estimate) | 34, 32, 20 and 18 cm/s, in four drives |
 | Speed backward, at 35% | The same, 64 times that it backed up | 30 cm/s (guess) | 4 to 16 cm/s, mostly 9 |

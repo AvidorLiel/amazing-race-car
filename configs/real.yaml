@@ -37,9 +37,10 @@ car:
   command_latency_s: 0.21    # [measured] from the camera to the wheels, in two recorded drives of 27.12
   max_speed_cm_s: 85.0       # [measured] 34 and 32 cm/s at 40% in two recorded drives of 27.12. In two others 20
                              # and 18, probably with a tired battery. So the car measures its speed while driving
-  # From the recorded drives of 27.12, with the full range of the wheels: a circle of 27.5 cm to the
-  # right and 39 cm to the left. How: docs/real-car.md. So drive clockwise. In the simulator a car that
-  # turns more sharply than this (20 to 30 cm) drives well with these numbers too. A car that turns more
-  # sharply to the LEFT must drive the other way around. Angle = atan(8 / circle in cm).
-  max_steer_left_deg: 11.6   # [measured] 37 cm in one drive, 42 cm in another
-  max_steer_right_deg: 16.2  # [measured] 27 to 28.5 cm
+  # How far the wheels turn: atan(8 / turning circle in cm). From the recorded drives of 27.12, at full lock:
+  # 39 cm to the left and 27.5 to the right in the night, 26 and 25 in the afternoon. In the afternoon half
+  # a turn of the wheel did even more, as if the car could turn 19 and 22 degrees. So with the numbers of
+  # the night (11.6 and 16.2) it steered too hard and swung from side to side. Too small here: it swings.
+  # Too big: it turns too little in the bends. How to measure: docs/real-car.md
+  max_steer_left_deg: 18.0   # [measured] between full lock and half
+  max_steer_right_deg: 20.0  # [measured] between full lock and half
