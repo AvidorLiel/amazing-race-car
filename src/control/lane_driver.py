@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import math
+from collections import deque
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -30,6 +31,7 @@ KEEP_BEHIND_CM = 6.0
 CORNER_SIDE_SHARE = 0.35
 MIN_GOAL_SHARE = 0.6
 MOVE_STEP_S, MOST_STEPS = 0.01, 200
+REMEMBER_PLACES = 100              # of the last steps, so about one second
 
 
 @dataclass(frozen=True)
@@ -87,6 +89,8 @@ class LaneDriver:
         self._config, self._car = config, car
         self._detector = LaneDetector(camera, config.lane_width_cm, config.min_ink)
         self._motion = CarModel(car, Pose(0, 0, 0))
+        self._places: deque[tuple[float, Pose]] = deque(maxlen=REMEMBER_PLACES)
+        self._seen_from = self._motion.pose  # where the car was when it saw self.estimate
         self._path = np.empty((0, 2))
         self._seen_s = -math.inf
         self.estimate = LaneEstimate(np.empty((0, 2)))
@@ -100,13 +104,21 @@ class LaneDriver:
             self._planner = Planner(obstacles.avoidance, car, config.lane_width_cm, blind_cm)
         self._plan = Plan(self._path)
 
-    def decide(self, time_s: float, frame: np.ndarray) -> tuple[float, float]:
-        """Return (wheel %, speed %) for a frame taken at time_s."""
+    def decide(self, time_s: float, frame: np.ndarray, late_s: float = 0.0) -> tuple[float, float]:
+        """Return (wheel %, speed %) for a frame that came at time_s, late_s later than usual.
+
+        A late picture shows the road from where the car was. So go back there in thought, put what is
+        seen on the map from there, and return.
+        """
         self._move_to(time_s)
+        here = self._motion.pose
+        there = self._seen_from = self._place_at(time_s - late_s) if late_s else here
+        self._put(there)
         self.estimate = self._look(frame)
         if self._is_trusted(self.estimate):
             self._remember(self.estimate)
             self._seen_s = time_s
+        self._return(here, there)
         wheel, speed = self._steer(time_s)
         self._motion.command(wheel, speed)
         return wheel, speed
@@ -140,6 +152,23 @@ class LaneDriver:
         steps = min(MOST_STEPS, math.ceil(wait_s / MOVE_STEP_S))
         for _ in range(steps):
             self._motion.step(wait_s / steps)
+            self._places.append((self._motion.time_s, self._motion.pose))
+
+    def _place_at(self, time_s: float) -> Pose:
+        return min(self._places, key=lambda place: abs(place[0] - time_s))[1]
+
+    def _put(self, pose: Pose) -> None:
+        """Think of the car as being there, without driving."""
+        self._motion.pose = pose
+
+    def _return(self, here: Pose, there: Pose) -> None:
+        """If the picture showed that the car was not where we thought, all that came after is wrong
+        by the same amount."""
+        seen = self._motion.pose
+        self._put(_moved_too(here, there, seen))
+        if seen != there:
+            self._places = deque(((time_s, _moved_too(place, there, seen))
+                                  for time_s, place in self._places), REMEMBER_PLACES)
 
     def view(self, frame: np.ndarray) -> BirdsEyeView:
         return self._detector.view(frame)
@@ -220,7 +249,7 @@ class LaneDriver:
         plan = self._plan
         wall = self.estimate.wall_path
         if wall is not None and len(wall) >= 2:
-            goal = self._goal(self._motion.pose.to_world(wall), pose)
+            goal = self._goal(self._seen_from.to_world(wall), pose)
             if goal is not None:
                 self.mode = "wall"
                 return goal
@@ -254,6 +283,11 @@ class LaneDriver:
         goal = np.array([step @ pose.forward(), step @ pose.right()])
         too_short = distance[index] < MIN_GOAL_SHARE * self._config.lookahead_cm
         return None if too_short or goal[0] <= 0 else goal
+
+
+def _moved_too(pose: Pose, before: Pose, after: Pose) -> Pose:
+    return Pose(pose.x + after.x - before.x, pose.y + after.y - before.y,
+                pose.heading + after.heading - before.heading)
 
 
 def _densify(path: np.ndarray, step_cm: float = 1.0) -> np.ndarray:

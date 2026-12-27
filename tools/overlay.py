@@ -30,9 +30,9 @@ HOLD_FRAMES = 5   # when the road is not seen, keep the last command this long, 
 class PictureDriver(RaceDriver):
     """The race driver without memory of the pictures before."""
 
-    def decide(self, time_s: float, frame: np.ndarray) -> tuple[float, float]:
+    def decide(self, time_s: float, frame: np.ndarray, late_s: float = 0.0) -> tuple[float, float]:
         self._path = np.empty((0, 2))
-        return super().decide(time_s, frame)
+        return super().decide(time_s, frame, late_s)
 
 
 @dataclass(frozen=True)

@@ -94,9 +94,13 @@ class RaceDriver(LaneDriver):
             self._blind_since_s = self._motion.time_s
         return super().coast(time_s)
 
-    def decide(self, time_s: float, frame: np.ndarray) -> tuple[float, float]:
+    def decide(self, time_s: float, frame: np.ndarray, late_s: float = 0.0) -> tuple[float, float]:
         self._blind_since_s = None
-        return super().decide(time_s, frame)
+        return super().decide(time_s, frame, late_s)
+
+    def _put(self, pose: Pose) -> None:
+        self.lap.move(self._along_road(self._motion.pose.position(), pose.position()))
+        super()._put(pose)
 
     def _along_road(self, start: np.ndarray, end: np.ndarray) -> float:
         """How far along the middle of the road, in cm. The car itself may cut or swing wide."""
