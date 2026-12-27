@@ -14,7 +14,7 @@ from src.perception.ink import MIN_INK, find_ink
 DASH_LENGTH_CM = (0.9, 5.5)
 MAX_DASH_WIDTH_CM = 1.5
 MIN_ELONGATION = 1.3
-LINK_CM = (1.5, 8.0)
+LINK_CM = (1.5, 10.0)
 MAX_BEND = math.radians(50)
 MAX_SEED_SIDE_CM = 12.0
 CAR_NOSE = np.array([5.5, 0.0])

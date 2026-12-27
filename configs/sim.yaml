@@ -23,13 +23,13 @@ camera:
   width_px: 1280               # [measured] media/original*.mp4
   height_px: 720               # [measured]
   fps: 25.0                    # [measured]
-  fx_px: 557.0                 # [estimated] replace with tools.calibrate_camera
-  fy_px: 557.0                 # [estimated]
+  fx_px: 632.0                 # [measured] in the recorded drives of 27.12, see docs/real-car.md
+  fy_px: 632.0                 # [measured] same
   cx_px: 640.0                 # [GUESS] image center
   cy_px: 360.0                 # [GUESS] image center
   distortion: [0.0, 0.0, 0.0, 0.0, 0.0]  # [GUESS] k1 k2 p1 p2 k3
-  height_cm: 3.1               # [measured] lens height above the floor
-  pitch_down_deg: -1.5         # [estimated] negative: camera looks slightly up
+  height_cm: 3.18              # [measured] same drives. With a ruler: 3.1
+  pitch_down_deg: -3.5         # [measured] same drives. Negative: the camera looks slightly up
   forward_of_rear_axle_cm: 3.5 # [measured]
 
 image:
