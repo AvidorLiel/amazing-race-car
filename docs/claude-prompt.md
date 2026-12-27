@@ -73,9 +73,9 @@
 | SRS | `docs/SRS.md` | מוכן |
 | סקירת סימולטורים | `docs/simulator-review.md` | מוכן |
 | סימולטור קרוב למציאות | `src/sim`, `docs/simulator.md` | מוכן |
-| לולאת בקרה | `docs/control-loop.md` | מוכן, לעדכן בזיהוי כביש שמתרחב |
+| לולאת בקרה | `docs/control-loop.md` | מוכן |
 | סימון על וידאו אמיתי: אמצע בצהוב, Wheel, Speed | `python -m tools.overlay video.mp4` | מוכן |
-| כיוונון ו-benchmark, סימולטור ווידאו אמיתי | `docs/benchmark/race.md` | מוכן, המספרים מלפני התיקון האחרון |
+| כיוונון ו-benchmark, סימולטור ווידאו אמיתי | `docs/benchmark/race.md` | מוכן |
 | אסטרטגיית בדיקות | `docs/testing.md` | מוכן |
 | מירוצים מוקלטים: מקור, סימון, CSV | סימולטור: `docs/races/simulation`. רכב: `runs/` | נסיעה אחת מתועדת. חסרות עוד 2–3, ושורה בטבלה ב-`docs/testing.md` לכל אחת |
 | אפליקציה לטלפון | `python -m tools.dashboard --phone`, `docs/dashboard.md` | מוכן, לא נוסה בטלפון ורכב אמיתיים |

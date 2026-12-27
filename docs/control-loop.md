@@ -1,6 +1,6 @@
 # The control loop
 
-Runs 25 times a second, once for each picture. The simulator, the real car and the phone page all use
+Runs once for each picture: 25 times a second in the simulator, and 18 in our recorded race. The simulator, the real car and the phone page all use
 the same driver. It gets a picture and a time, and gives back wheel % and speed %.
 
 | Step | Question | File |
@@ -23,6 +23,10 @@ lighter pixel counts only right next to a sure one: it is the soft edge of the s
 are called hysteresis (`src/perception/ink.py`). Then long ink is a border, short ink is a dash. From the car, a path
 walks forward along the places that are half a lane from a border. It may not cross a border. If the path has no
 dashes but there are dashes on the other side of the border, the path along the dashes wins.
+
+On our white board the road is 12 cm wide on a straight but up to about 20 cm in a bend, and some dashes are
+6 to 7 cm long. So a long dash is not taken for a border when it stands in a row with others, and where such a row is
+seen, the middle of the road is the row and not half a lane from a border.
 
 **3. Memory.** The car remembers the road it saw a moment ago, and moves it as the car moves. A road that
 suddenly appears more than 3 cm away is the neighbor lane, and is ignored. If only the start of the road is
@@ -48,8 +52,8 @@ car never drives faster than it can see.
 passes through it: `angle = atan(2 * wheelbase * sin(a) / distance)`, where `a` is the direction to the point.
 Commands take time to arrive, so we aim from where the car *will be*, not from where the picture was taken.
 
-**7. Recovery.** Off the road, or blind for 0.12 s: stop, back up 4 to 14 cm while turning the nose along
-the road, and drive on slowly. After 3 tries in a row it stands still.
+**7. Recovery.** Off the road, or blind for 0.12 s: stop and look again. If the car stands on the road, just drive on.
+If not, back up 4 to 14 cm while turning the nose along the road, and drive on slowly. After 3 tries in a row it stands still.
 
 **8. Safety.** The link sends every command several times and limits the speed. When a picture is
 late the car goes on by memory, and slows down after 0.3 s. No picture for 1 s, or a program that hangs for 0.3 s,

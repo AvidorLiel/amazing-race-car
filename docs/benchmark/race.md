@@ -128,4 +128,30 @@ good or a little better than without it.
 The one-minute runs at full resolution were repeated with the new driver, no exits: 60% 5.33 and 5.29 laps, 80%
 6.18 and 6.17 (forward and reversed).
 
-**None of this was tried on the real car yet.**
+## Our own car, and the simulator with the same settings
+
+The recorded race of 27 December ([race 1](../races/real-car-1)): white board, 40%, 5 laps in the first minute, laps of 10.0
+to 12.7 s.
+
+The simulator with the settings of that race (`configs/real.yaml`), and a car that does 85 cm/s at 100% and has a
+delay of 0.23 s. 25 s from standing still (too short to see rare mistakes):
+
+| Track | Speed limit | True circle | Laps | Lane exits | Backed up |
+| --- | --- | --- | --- | --- | --- |
+| `white_1` | 40% | 20 cm | 2.04 | 0 | 0 |
+| `white_1` | 40% | 23 cm | 2.00 | 0 | 0 |
+| `white_1` | 50% | 20 cm | 2.15 | 0 | 0 |
+| `pink_1` | 40% | 20 cm | 2.05, reversed 2.07 | 0 | 0 |
+| `pink_1` | 50% | 20 cm | 2.17 | 0 | 0 |
+| `pink_1` | 40% | 23 cm | 0.55, reversed 0.55 | 1, reversed 4 | 6, reversed 4 |
+
+About 12 s a lap on the white board, like the real car. So the simulator is now a fair guide for speed.
+The car believes it turns in a circle of 21 cm. If the real one needs 23 cm, the white board still works
+and `pink_1` does not.
+
+**Why 21 cm.** We first believed 26 cm, and the wheel of the real car swung from side to side on a straight, more each time.
+In the simulator the same happens when the car turns more sharply than believed. With 21 cm it stopped, in the
+simulator and in the next real race.
+
+The road finder of this version on the five course videos, every 4th picture (1,319): found in 88%, 94%, 99%, 100% and
+98%. As good as in the table above.

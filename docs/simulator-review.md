@@ -20,12 +20,14 @@ What we took from the others: the bicycle model (F1TENTH), and random tracks, no
 
 | Part | Real | Simulator |
 | --- | --- | --- |
-| Track | `pink_1`, 70 x 100 cm | the same shape, measured from a photo; also random sheets |
+| Track | `pink_1`, 70 x 100 cm | the same shape, measured from a photo; also our white board, `white_1`, and random sheets |
 | Camera | 1280 x 720, 25 pictures a second, 3.1 cm high | the same; lens angle estimated from recordings |
 | Size, axles | 6.8 x 3.2 cm, 4.0 cm | the same |
-| Top speed | 47 to 83 cm/s, by mode | 47 cm/s |
+| Top speed | 47 to 83 cm/s, by mode | 47 cm/s, set higher to copy our car |
+| A lap of the white board at 40% | 10.0 to 12.7 s | about 12 s |
 | Turning circle | our first car: 31 left, 44.5 right (we suspect a fault) | **assumed** 20 cm |
-| Delay, acceleration | not measured yet | **guessed** |
+| Delay | 0.23 s, from recordings of our car | 0.12 s, set higher to copy our car |
+| Acceleration | not measured yet | **guessed** |
 
 **What real videos taught us.** Our road finder was nearly perfect in the simulator, but on real videos
 it found the road in only 63% to 80% of the pictures, and sometimes on the wrong side of a border. Real cars

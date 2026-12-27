@@ -26,8 +26,8 @@ Turning circle to steering angle: `angle = atan(2 * 4.0 / diameter_cm)`, in degr
 
 ## Power and delay
 
-Three things made the first runs slow and late. All were found on 27 December, and the changes were tested
-only against the fake car so far:
+Three things made the first runs slow and late. All were found on 27 December. With the changes the car drove
+[9 laps in a row](races/real-car-1):
 
 - **Not enough power.** Byte 128 is stop, and on the floor these cars start to move only at 142-148. We sent
   144 at 50%. That probably explains the car that crawled and stopped after a minute, and the one that never
@@ -37,7 +37,7 @@ only against the fake car so far:
 - **Late video.** FFmpeg decodes with one thread per processor core, and every thread holds back one
   picture. Measured with a 25 fps test video from an RTSP server on the same computer: 0.17 s with 4 cores,
   0.33 s with 8 and 0.49 s with 12. Now there is one thread, and it takes 0.05 s. The camera and the Wi-Fi of
-  the car add their own delay, which is not measured on our car yet.
+  the car add their own delay. The whole delay, from the camera to the wheels, was 0.23 s in two recorded drives.
 
 The numbers 142-148 and 32/224 were measured on the same model by
 [mobilcar](https://github.com/Haim-Barby/mobilcar) and [matala-4](https://github.com/Aaronxx2/matala-4),
