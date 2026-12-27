@@ -1,6 +1,7 @@
 import math
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from src.car.fake_car import decode_packet
@@ -12,6 +13,7 @@ from src.planning.speed_profile import load_race_config
 from src.sim.car import CarModel
 from src.sim.simulator import Simulator
 from tests.conftest import ROOT
+from tests.test_race_driver import FakeSegmenter, picture, straight
 
 
 @pytest.fixture(scope="module")
@@ -101,6 +103,43 @@ def test_it_gives_up_and_stands_still_when_the_road_is_gone(config, track, rules
     assert all(speed <= 0 for speed, _, _ in seen[30:])
     backed = max(math.dist(before, truth.pose.position()) for _, _, truth in seen)
     assert backed < rules.max_tries * (rules.max_back_cm + 6) + 20
+
+
+def test_all_tries_together_do_not_take_it_far_back(config, track, rules):
+    """Three tries of 14 cm each once took our car off the board."""
+    config = car_that_turns(config, 20)
+    sim, driver = Simulator(config, track), make(SafeRaceDriver, config, rules)
+    drive(sim, driver, 50)
+    seen = drive(sim, driver, 350, change=lambda frame: frame * 0 + 128)
+    assert seen[-1][:2] == (0, "lost")
+    progress = [truth.progress_cm for _, _, truth in seen]
+    assert max(progress) - progress[-1] < rules.max_back_cm + 6
+
+
+def test_what_the_camera_sees_wins_over_the_memory(config, track, rules):
+    """The memory depends on a guess of how the car moved. When it was wrong, our car braked and
+    backed up in the middle of the road."""
+    config = car_that_turns(config, 20)
+    driver = make(SafeRaceDriver, config, rules)
+    driver.segmenter = FakeSegmenter(straight(30)[8:])
+    driver.decide(0.04, picture(config, track))
+    driver._path = np.column_stack([np.arange(-10, 30.0), np.full(40, 8.0)])
+    assert not driver.is_outside()
+    driver.estimate = replace(driver.estimate, confidence=0.0)
+    assert driver.is_outside()
+
+
+@pytest.mark.parametrize("turn_deg, goes_on", [(0, True), (12, True), (50, False)])
+def test_a_wheel_over_the_line_is_no_reason_to_stop(config, track, rules, monkeypatch, turn_deg,
+                                                    goes_on):
+    """If it sees the road and points along it, driving on brings it back sooner."""
+    config = car_that_turns(config, 20)
+    turn, frame = np.radians(turn_deg), picture(config, track)
+    driver = make(SafeRaceDriver, config, rules)
+    driver.segmenter = FakeSegmenter(straight(30)[8:, :1] * [np.cos(turn), np.sin(turn)])
+    monkeypatch.setattr(driver, "is_outside", lambda: True)
+    speeds = [driver.decide(k / 25, frame)[1] for k in range(1, 15)]
+    assert (min(speeds) > 0) == goes_on
 
 
 def test_it_stands_still_before_changing_direction(config, track, rules):

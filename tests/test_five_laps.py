@@ -1,10 +1,13 @@
 """The goal of the race, on the simulator: five laps in a minute without leaving the lane."""
 import csv
+from dataclasses import replace
 
 import pytest
 
-from tools.race_benchmark import believed_config
-from tools.sim_race import race
+from src.sim.track import load_track
+from tests.conftest import ROOT
+from tools.race_benchmark import believed_config, half_resolution
+from tools.sim_race import our_car, race
 
 
 @pytest.mark.parametrize("backwards", [False, True])
@@ -28,6 +31,20 @@ def test_our_white_board(white_track, backwards):
     result = race(believed_config(23, 23), white_track.reversed() if backwards else white_track,
                   50, 20)
     assert result.laps > 1.1
+    assert result.lane_exits == 0
+    assert result.backed_up == 0
+
+
+@pytest.mark.parametrize("sheet", ["white_1", "pink_2"])
+def test_our_own_car_on_both_of_our_boards(config, sheet):
+    """The camera, turning circles, delay and speed that we measured in the drives of 27.12.
+
+    With the camera angle we had guessed before, the car stopped here for no reason on both boards,
+    and backed up on the pink one. The real car did the same.
+    """
+    config = our_car(replace(config, camera=half_resolution(config.camera)))
+    result = race(config, load_track(ROOT / "tracks" / f"{sheet}.yaml"), 40, 25)
+    assert result.laps > 1.9
     assert result.lane_exits == 0
     assert result.backed_up == 0
 

@@ -36,6 +36,8 @@ LEARN_FROM_CM = 12.0           # a shorter piece of road says little about how i
 LEARNED_AHEAD_CM = 60.0        # how much of the last lap to add after the road seen now
 MAX_DISAGREED = 3              # pictures in a row
 JOIN_TOLERANCE_CM = 1.5        # between the road seen now and the road seen before
+JOIN_POINTS = 6                # they are joined at one of the last points of the road seen now
+MAX_KINK = math.radians(45)    # where the two meet
 
 # Searching for the line
 STEP_CM = 2.0
@@ -185,11 +187,7 @@ class RaceDriver(LaneDriver):
         old = self._path
         super()._remember(estimate)
         if len(old):
-            old = _densify(old)
-            gaps = np.linalg.norm(old - self._path[-1], axis=1)
-            nearest = int(gaps.argmin())
-            if gaps[nearest] < JOIN_TOLERANCE_CM:
-                self._path = np.vstack([self._path, old[nearest + 2:]])
+            self._path = _add_what_follows(self._path, _densify(old))
         self._use_last_lap(estimate)
 
     def _use_last_lap(self, estimate: LaneEstimate) -> None:
@@ -318,6 +316,32 @@ def find_line(road: np.ndarray, bend_now: float, car: CarConfig, half_lane_cm: f
     return np.vstack([np.zeros(2), line[::-1]])
 
 
+def _add_what_follows(road: np.ndarray, old: np.ndarray) -> np.ndarray:
+    """Add to the road seen now what was seen farther ahead before.
+
+    The end of a road is at the edge of the picture, so it is often a little wrong. The same place
+    was seen better a moment ago, when it was in the middle of the picture. So the two are joined
+    where they meet best, also if that cuts off the last centimeters of what is seen now.
+    """
+    end = road[-JOIN_POINTS:]
+    gaps = np.linalg.norm(end[:, None] - old[None], axis=2)
+    i, nearest = np.unravel_index(gaps.argmin(), gaps.shape)
+    seen, beyond = road[:len(road) - len(end) + i + 1], old[nearest + 2:]
+    if gaps[i, nearest] < JOIN_TOLERANCE_CM and _length(beyond) > _length(end[i:]) \
+            and _goes_on(seen, beyond):
+        return np.vstack([seen, beyond])
+    return road
+
+
+def _goes_on(road: np.ndarray, beyond: np.ndarray) -> bool:
+    """Does the road go on without a kink?"""
+    if len(road) < 3 or len(beyond) < 2:
+        return False
+    before, after = road[-1] - road[-3], beyond[min(3, len(beyond) - 1)] - road[-1]
+    turn = math.atan2(after[1], after[0]) - math.atan2(before[1], before[0])
+    return abs((turn + math.pi) % (2 * math.pi) - math.pi) < MAX_KINK
+
+
 def _length(path: np.ndarray) -> float:
     return float(np.linalg.norm(np.diff(path, axis=0), axis=1).sum())
 
@@ -344,7 +368,8 @@ def _distance_map(road: np.ndarray) -> np.ndarray:
     beyond = road[-1] + last / max(np.linalg.norm(last), 1e-6) * 10
     cells = (np.vstack([road, beyond]) + [MAP_BACK_CM, MAP_SIDE_CM]) * CELLS_PER_CM
     cv2.polylines(empty, [np.round(cells[:, ::-1]).astype(np.int32)], False, 0, 1)
-    return cv2.distanceTransform(empty, cv2.DIST_L2, 5) / CELLS_PER_CM
+    # The limit matters only when no part of the road is on the map: then it would be endless.
+    return np.minimum(cv2.distanceTransform(empty, cv2.DIST_L2, 5) / CELLS_PER_CM, MAP_SIDE_CM)
 
 
 def _lookup(distances: np.ndarray, points: np.ndarray) -> np.ndarray:

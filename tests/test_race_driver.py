@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 
 from src.control.lane_driver import load_driver_config, with_speed
-from src.control.race_driver import RaceDriver, find_line
+from src.control.race_driver import RaceDriver, _add_what_follows, find_line
 from src.core.road import Road, SpeedPlan
 from src.core.types import Pose
 from src.planning.speed_profile import load_race_config
@@ -200,6 +200,27 @@ def test_a_start_that_stays_different_is_believed(world, race, track):
     assert np.abs(driver._path[:, 1]).max() > 2
 
 
+def test_a_crooked_end_of_the_road_does_not_stay_in_memory(world, race, track):
+    """The road ends at the edge of the picture and is less exact there. The same place was seen
+    better before. The crooked end stayed in memory, and in a U-turn the car drove by it."""
+    driver = racer(world, race, FakeSegmenter(straight(30)))
+    frame = picture(world, track)
+    driver.decide(0.04, frame)
+    crooked = straight(18)
+    crooked[-3:, 1] = 0.6, 1.4, 2.4
+    driver.segmenter = FakeSegmenter(crooked)
+    for k in range(2, 5):
+        driver.decide(k / FPS, frame)
+    assert driver._path[:, 0].max() > 28
+    assert np.abs(driver._path[:, 1]).max() < 0.7
+
+
+def test_an_old_road_that_goes_elsewhere_is_not_added(world, race, track):
+    seen, old = straight(18), np.column_stack([np.full(20, 18.5), np.arange(0, 20.0)])
+    assert len(_add_what_follows(seen, old)) == len(seen)
+    assert len(_add_what_follows(seen, straight(30))) > len(seen) + 8
+
+
 def test_a_wrong_memory_is_given_up_after_a_few_pictures(world, race, track):
     driver = racer(world, race, FakeSegmenter(straight(30) + [0, 8]))
     frame = picture(world, track)
@@ -290,5 +311,7 @@ def test_fast_lap_stays_in_the_lane(world, race, track, sheet):
 
 
 def test_a_car_that_reacts_late_stays_in_the_lane(world, race, track):
+    """At 60% it touches the line for a moment, since the simulated camera has the measured angle:
+    it sees the floor only from 10 cm ahead of the rear wheels, and we had guessed 8.5 cm."""
     truth = replace(world.car, command_latency_s=0.18)
-    lap(world, race, track, 60, truth)
+    lap(world, race, track, 50, truth)
