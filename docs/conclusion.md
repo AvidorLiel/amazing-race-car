@@ -11,7 +11,9 @@ in 90% to 99% of the pictures.
 **On our own car.** In a [recorded race](races/real-car-1) on our white board, at 40% speed, it drove 5 laps in the
 first minute and 9 in a row, with nobody touching the controls. The best lap took 10.0 s, and the pass mark is 60 s. It stopped
 by itself a few times and went on. After the ninth lap it turned too much at the end of a bend, crossed the border
-and followed the road next to it. This is one race, on one board: more races are needed to know how often it succeeds.
+and followed the road next to it. In three more drives of the same night it drove [5](races/real-car-2) and
+[12 laps](races/real-car-3) in a row on the white board and [8](races/real-car-4) on the pink one. They were slower, because it often
+stopped and backed up for no reason. We found out why (point 2) and fixed it, but the fixed version did not drive on the real car yet.
 
 **What we learned**
 
