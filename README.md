@@ -33,8 +33,8 @@ python -m pip install -r requirements.txt
 python -m tools.drive --race --speed 80
 ```
 
-A window shows the car's view and the track from above. Q quits. For the phone page, run this and open
-the address it prints:
+A window shows the car's view and the track from above. Q quits. The web page opens by itself in the
+browser, and has a code that a phone can scan (add `--phone`):
 
 ```bash
 python -m tools.dashboard

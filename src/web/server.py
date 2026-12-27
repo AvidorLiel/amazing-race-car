@@ -20,10 +20,12 @@ from src.web.session import CarSession, Refused
 from src.web.video import VIEWS
 
 PAGE = Path(__file__).parent / "static" / "page.html"
+OLD_ADDRESS = PAGE.with_name("old_address.html")
 FONTS = {file.stem: file for file in PAGE.parent.glob("fonts/*.woff2")}
 MAX_BODY_BYTES = 10_000
 CLIENT_TIMEOUT_S = 10.0
 VIDEO_BUFFER_BYTES = 64 * 1024  # small, so a slow phone sees few old pictures
+INSIDE_THIS_COMPUTER = ("127.", "192.168.56.")  # the second is VirtualBox: no phone gets there
 
 
 class DashboardServer(ThreadingHTTPServer):
@@ -58,6 +60,8 @@ class Handler(BaseHTTPRequestHandler):
         url = urlsplit(self.path)
         query = parse_qs(url.query)
         if not self._is_allowed(query):
+            if url.path == "/":  # a person looks at this one
+                return self._send(403, "text/html; charset=utf-8", OLD_ADDRESS.read_bytes())
             return self._send_json(403, {"error": "forbidden"})
         parts = url.path.split("/")
         if url.path == "/":
@@ -203,7 +207,7 @@ def scan_code(text: str) -> bytes:
 
 
 def lan_addresses(car_ip: str = "172.16.11.1") -> list[str]:
-    """This computer's addresses on its networks. The one that reaches the car comes first."""
+    """Where a phone can find this computer. The address that reaches the car comes first."""
     found = []
     with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
         try:
@@ -216,4 +220,4 @@ def lan_addresses(car_ip: str = "172.16.11.1") -> list[str]:
                                                             socket.AF_INET)]
     except OSError:
         pass
-    return [a for a in dict.fromkeys(found) if not a.startswith("127.")]
+    return [a for a in dict.fromkeys(found) if not a.startswith(INSIDE_THIS_COMPUTER)]

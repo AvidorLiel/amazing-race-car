@@ -4,13 +4,15 @@
     python -m tools.dashboard --phone      also from a phone on the same Wi-Fi
     python -m tools.dashboard --fake       simulated car only, to practice
 
-Open the printed address. Ctrl+C here stops the car and ends the program.
+The page opens by itself in the browser. Ctrl+C here stops the car and ends the program.
 """
 from __future__ import annotations
 
 import argparse
 import secrets
 import signal
+import threading
+import webbrowser
 
 from src.car.link import load_link_config
 from src.web.server import DashboardServer, lan_addresses
@@ -39,7 +41,9 @@ def main() -> None:
             raise SystemExit(f"Cannot use port {args.port} ({problem}). Is another dashboard "
                              "open? Close it, or add --port 8001.") from None
         with server:
-            print_addresses(args.port, token, args.phone, args.fake)
+            print_addresses(server.server_port, token, args.phone, args.fake)
+            page = own_address(server.server_port, token)
+            threading.Thread(target=webbrowser.open, args=(page,), daemon=True).start()
             server.serve_forever()
     except KeyboardInterrupt:
         print("Stopping the car...")
@@ -47,8 +51,14 @@ def main() -> None:
         session.close()
 
 
+def own_address(port: int, token: str) -> str:
+    return f"http://127.0.0.1:{port}/?token={token}"
+
+
 def print_addresses(port: int, token: str, phone: bool, fake: bool) -> None:
-    print(f"This computer:  http://127.0.0.1:{port}/?token={token}", flush=True)
+    print(f"This computer:  {own_address(port, token)}", flush=True)
+    print("The page opens by itself in the browser. Leave this window open: closing it, or Ctrl+C "
+          "here, stops the car and closes the site.", flush=True)
     if not phone:
         return
     car_ip = load_link_config(LINK_CONFIG).ip
@@ -60,8 +70,8 @@ def print_addresses(port: int, token: str, phone: bool, fake: bool) -> None:
     if not fake and not any(a.startswith(car_network) for a in addresses):
         print("This computer is not on the car's Wi-Fi yet. After you join it, there is a new "
               "address for a phone there.", flush=True)
-    print("Easier: open the first address on this computer. A button at the top of the page shows "
-          "a code that the phone can scan.", flush=True)
+    print("Easier: a button at the top of the page shows a code that the phone can scan.",
+          flush=True)
     print("Anyone with this address can drive the car.", flush=True)
 
 

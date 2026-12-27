@@ -11,9 +11,10 @@ One web page that connects, drives, tests and shows everything: the simulator, t
 | `-m tools.dashboard` | Simulated or real car. The page works only on this computer |
 | `-m tools.dashboard --phone` | Also from a phone on the same Wi-Fi |
 
-Open the address it prints. With `--phone`, the button "פתיחה בטלפון" at the top of the page shows a code: scan it with the phone's
+The page opens by itself in the browser. Its address changes on every start, so an address from before does not work any more. With
+`--phone`, the button "פתיחה בטלפון" at the top of the page shows a code: scan it with the phone's
 camera, and the page opens there. For the real car, join the car's Wi-Fi first and close the phone app.
-The page itself needs no internet. Ctrl+C in the terminal stops the car and ends the program.
+The page itself needs no internet. Leave the terminal open: closing it, or Ctrl+C in it, stops the car and closes the site.
 
 ## Driving
 

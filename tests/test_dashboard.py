@@ -26,6 +26,7 @@ from src.web.session import CarSession, Refused, Rig, open_rig
 from src.web.video import Snapshot, VideoFeed, draw
 from src.web.window import Seen, describe
 from tests.conftest import ROOT
+from tools import dashboard
 from tools.car import CHECK_STEPS, make_fake
 
 PAGE = "page-1"
@@ -735,5 +736,30 @@ def test_real_rig_uses_the_real_address(monkeypatch):
     assert rig.config.ip == "172.16.11.1" and rig.lap_cm is None and rig.progress_cm is None
 
 
-def test_addresses_do_not_include_this_computer_only():
-    assert all(not a.startswith("127.") for a in lan_addresses())
+def test_addresses_are_only_those_that_a_phone_can_reach(monkeypatch):
+    here = ("127.0.0.1", "192.168.56.1", "10.0.0.7")  # the second is a network inside VirtualBox
+    monkeypatch.setattr("socket.getaddrinfo", lambda *_: [(0, 0, 0, "", (a, 0)) for a in here])
+    addresses = lan_addresses()
+    assert "10.0.0.7" in addresses
+    assert not any(a.startswith(("127.", "192.168.56.")) for a in addresses)
+
+
+def test_an_address_from_an_earlier_start_explains_what_to_do(desk):
+    status, body = desk.request("GET", "/?token=an-old-token")
+    page = body.decode()
+    assert status == 403 and "<html" in page and "This computer" in page
+    assert "good-token" not in page
+    assert json.loads(desk.request("GET", "/runs?token=an-old-token")[1]) == {"error": "forbidden"}
+
+
+def test_the_page_opens_by_itself(monkeypatch, capsys):
+    """Nobody has to copy an address from the terminal, where Ctrl+C would close the site."""
+    opened, pages = threading.Event(), []
+    monkeypatch.chdir(ROOT)
+    monkeypatch.setattr("sys.argv", ["dashboard", "--fake", "--port", "0"])
+    monkeypatch.setattr("webbrowser.open", lambda page: (pages.append(page), opened.set()))
+    monkeypatch.setattr(DashboardServer, "serve_forever", lambda self: opened.wait(5))
+    dashboard.main()
+    printed = capsys.readouterr().out
+    assert len(pages) == 1 and pages[0].startswith("http://127.0.0.1:") and pages[0] in printed
+    assert "Ctrl+C" in printed
