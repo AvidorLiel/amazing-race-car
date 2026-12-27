@@ -173,7 +173,7 @@ def test_road_is_found_before_the_car_moves(config, half_camera, track, theme, b
     truth = Bench(half_camera, track).truth(0, sim.ground_truth().pose)
     for _ in range(4):
         road = segmenter.segment(view.warp(sim.read()[1]), view)
-        assert road.found and road.confidence > 0.6
+        assert road.found and road.confidence > 0.5      # the driver asks for 0.5
         assert gaps(road.center, truth).max() < 1.0
 
 

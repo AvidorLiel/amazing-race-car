@@ -224,8 +224,9 @@ def _sort_marks(ink: np.ndarray, roi: np.ndarray,
     So it does not matter how long the dashes were drawn, or how wide the road is.
 
     Not so easy: a mark that is cut off at the edge of the view, and two far dashes that look like
-    one long mark. It is a dash if a row of dashes leads to it and there is no other row beside it.
-    A short one is also a dash if it is too near a border to be the border on the other side.
+    one long mark. It is a dash if a row of dashes leads to it and there is no other row beside it,
+    or if it is between two borders. A short one needs only one border: it is too near to it to be
+    the border on the other side.
     """
     count, labels, stats, _ = cv2.connectedComponentsWithStats((ink > 0).astype(np.uint8)
                                                                & roi.astype(np.uint8))
@@ -263,8 +264,8 @@ def _sort_marks(ink: np.ndarray, roi: np.ndarray,
         unsure = [numbered for numbered in unsure if numbered[0] != i]
         long = mark.length_cm > LONGEST_DASH_CM[1]
         in_row = _goes_on(_ends(mark), row, MAX_DASH_GAP_CM)
-        if in_row and not (long and _is_beside(mark, row, half_lane_cm)) \
-                or not long and _is_beside(mark, borders, half_lane_cm):
+        if in_row and not (long and _sides_beside(mark, row, half_lane_cm)) \
+                or _sides_beside(mark, borders, half_lane_cm) >= (2 if long else 1):
             dashes.append(mark)
             number.append(i)
         elif mark.length_cm >= MIN_WALL_CM:
@@ -278,16 +279,16 @@ def _sort_marks(ink: np.ndarray, roi: np.ndarray,
     return dashes, is_wall[labels]
 
 
-def _is_beside(mark: Dash, line: np.ndarray, half_lane_cm: float) -> bool:
-    """Is there a line about half a lane beside the mark? Not in line with it, and not farther."""
+def _sides_beside(mark: Dash, line: np.ndarray, half_lane_cm: float) -> int:
+    """On how many sides of the mark is there a line about half a lane away from it?"""
     if len(line) == 0:
-        return False
+        return 0
     away = line - mark.center
-    along = np.abs(away @ mark.direction)
-    gap = np.abs(away @ np.array([-mark.direction[1], mark.direction[0]]))
-    beside = (along < mark.length_cm / 2 + TOUCHING_CM) & \
-        (gap > half_lane_cm - WIDTH_TOLERANCE_CM) & (gap < NEAR_BORDER * half_lane_cm)
-    return bool(beside.any())
+    side = away @ np.array([-mark.direction[1], mark.direction[0]])
+    side = side[np.abs(away @ mark.direction) < mark.length_cm / 2 + TOUCHING_CM]
+    side = side[(np.abs(side) > half_lane_cm - WIDTH_TOLERANCE_CM)
+                & (np.abs(side) < NEAR_BORDER * half_lane_cm)]
+    return int((side > 0).any()) + int((side < 0).any())
 
 
 def _ends(dash: Dash) -> np.ndarray:
