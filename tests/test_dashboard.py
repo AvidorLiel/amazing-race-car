@@ -357,7 +357,8 @@ def test_page_is_served_and_needs_nothing_from_the_internet(desk):
     text = page.decode("utf-8")
     assert status == 200 and 'dir="rtl"' in text
     assert not re.search(r"(src|href)=[\"']?(https?:)?//|@import", text)
-    assert re.findall(r"url\(.{8}", text) == ['url("${link(']  # only letters from this program
+    outside = re.findall(r"url\((?!#).{8}", text)  # url(#...) is a drawing inside the page itself
+    assert outside == ['url("${link(']  # only letters from this program
 
 
 def test_the_page_starts_at_the_speed_that_its_note_recommends(desk):

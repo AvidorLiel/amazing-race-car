@@ -4,212 +4,306 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>The Amazing Race</title>
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#001fff">
 <link rel="icon" href="data:,">
 <style>
-/* Soft blues on white. Red is kept for one thing only: stopping the car. */
+/* Electric blue, pink and white. In the bar at the bottom, the one solid pink button is the one to press now. */
 :root {
   color-scheme: light;
-  --page: #f1f7fd; --paper: #fff; --tint: #e7f1fb; --line: #d5e4f2;
-  --ink: #12305a; --soft: #566c88; --blue: #1666c5; --deep: #0f4f9e; --sky: #57b5ea;
-  --stop: #d83a45; --sand: #fff5dc;
-  --shade: 0 1px 2px rgb(18 48 90 / .05), 0 8px 24px rgb(18 48 90 / .07);
+  --page: #f8f9ff; --paper: #fff; --tint: #eef0ff; --line: #dfe3fb;
+  --blue: #001fff; --deep: #0016b7; --violet: #475cf8; --lilac: #93a1fe; --ice: #7fc8fd; --pale: #c9d0ff;
+  --pink: #e30589; --wine: #b8006e; --ink: #0d0f2b; --soft: #565b80;
+  --shade: 0 2px 4px rgb(0 22 183 / .05), 0 10px 30px rgb(0 22 183 / .13);
+  --panel: linear-gradient(112deg, var(--deep) 34%, var(--blue) 34.2%);
 }
 * { box-sizing: border-box; min-width: 0; }
 body {
-  margin: 0; background: linear-gradient(#d9eafa, var(--page) 460px) var(--page); color: var(--ink); padding-bottom: 120px; overflow-x: clip;
+  margin: 0; background: var(--page); color: var(--ink); padding-bottom: 120px; overflow-x: clip;
   font: 16px/1.5 Rubik, "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
 }
-button, select { font: inherit; color: inherit; }
-button { cursor: pointer; touch-action: manipulation; }
+button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
 button:disabled { cursor: default; }
-:focus-visible { outline: 3px solid var(--sky); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--lilac); outline-offset: 3px; }
 [hidden] { display: none !important; }
 .num { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
 
-header { display: flex; align-items: center; gap: 12px; min-height: 68px; margin-bottom: 18px;
-  padding: 10px max(16px, calc(50vw - 600px)); background: var(--paper); border-bottom: 1px solid var(--line); }
-header svg { flex: none; width: 44px; height: 44px; }
-h1 { margin: 0; font-size: 21px; font-weight: 700; line-height: 1.2; white-space: nowrap; }
-h1 small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
-#phase { display: flex; align-items: center; margin-inline-start: auto; padding: 6px 16px; border-radius: 99px;
-  background: var(--tint); color: var(--deep); font-weight: 500; white-space: nowrap; }
-#phase::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #9db3ca;
-  margin-inline-end: 8px; }
+/* Line drawings that move: each has lines of speed behind it */
+.icon { flex: none; width: 44px; height: 28px; fill: none; stroke: var(--blue); stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round; }
+
+header { position: relative; display: flex; align-items: center; gap: 12px; min-height: 68px; background: var(--paper);
+  padding: 8px max(16px, calc(50vw - 600px)); box-shadow: 0 2px 14px rgb(0 22 183 / .12); z-index: 1; }
+.logo { flex: none; display: grid; place-content: center; width: 50px; height: 50px; background: var(--blue);
+  border-radius: 58% 42% 50% 50% / 50% 46% 54% 50%; }
+.logo .icon { stroke: #fff; width: 36px; height: 23px; stroke-width: 2.4; }
+h1 { flex: none; margin: 0; color: var(--blue); font-size: 25px; font-weight: 700; letter-spacing: -.01em;
+  white-space: nowrap; }
+nav { display: flex; gap: 28px; margin-inline-start: 34px; font-size: 17px; }
+nav a { color: var(--blue); text-decoration: none; white-space: nowrap; }
+nav a:hover { text-decoration: underline; text-underline-offset: 6px; }
+#phase { display: flex; align-items: center; margin-inline-start: auto; padding: 7px 18px; border-radius: 99px;
+  background: var(--blue); color: #fff; font-weight: 500; white-space: nowrap; }
+#phase::before { content: ""; flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--lilac);
+  margin-inline-end: 9px; }
 .wide { white-space: pre; }
-.live #phase::before { background: var(--blue); }
-#phase.moving { background: #def3e7; color: #14663c; }
-#phase.moving::before { background: #23a062; }
+.live #phase::before { background: #fff; }
+#phase.moving { background: var(--pink); }
 
-main { display: grid; gap: 16px; padding: 0 12px; max-width: 1224px; margin: auto; }
-.column { display: grid; gap: 16px; align-content: start; }
-.card { background: var(--paper); border: 1px solid #e6eff8; border-radius: 18px; padding: 18px;
-  box-shadow: var(--shade); }
-h2 { font-size: 18px; font-weight: 600; line-height: 1.3; margin: 0 0 12px; }
-.note { color: var(--soft); font-size: 14px; margin: 8px 0 0; }
-.field + .field { margin-top: 20px; }
-.label { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 8px; }
-input[type=range] { width: 100%; height: 32px; accent-color: var(--blue); margin: 0; }
+/* The blue behind the top of the page */
+.sky { position: absolute; inset: 68px 0 auto; height: 250px; overflow: hidden; z-index: -1; background: var(--blue); }
+.sky svg { width: 100%; height: 100%; display: block; }
+body:not(.live) .sky { height: 500px; }
 
-.plain { background: var(--paper); border: 1px solid #b9d2ea; border-radius: 99px; color: var(--blue);
-  min-height: 42px; padding: 6px 20px; font-weight: 500; }
-.plain:hover:enabled { background: var(--tint); border-color: var(--sky); }
-.plain:disabled { color: #8b9db3; border-color: var(--line); }
-.main { background: var(--blue); border-color: var(--blue); color: #fff; min-height: 52px; font-size: 18px; }
-.main:hover:enabled { background: var(--deep); }
-.choice { display: flex; gap: 4px; background: var(--tint); border-radius: 13px; padding: 4px; }
-.choice button { flex: 1; min-height: 42px; border: 0; border-radius: 10px; background: none; padding: 4px 6px;
-  color: var(--soft); font-weight: 500; }
-.choice button:hover:enabled { color: var(--blue); }
-.choice button[aria-pressed=true] { background: var(--paper); color: var(--blue); font-weight: 600;
-  box-shadow: 0 1px 4px rgb(18 48 90 / .16); }
-.choice button:disabled:not([aria-pressed=true]) { color: #93a5ba; }
+main { display: grid; gap: 20px; padding: 22px 12px 0; max-width: 1224px; margin: auto; }
+.column { display: grid; gap: 20px; align-content: start; }
+.card { background: var(--paper); border-radius: 26px; padding: 20px; box-shadow: var(--shade); }
+h2 { margin: 0; }
+.card h2, #races-card h2 { display: flex; align-items: center; gap: 12px; font-size: 20px; font-weight: 700; line-height: 1.25;
+  margin-bottom: 14px; color: var(--blue); }
+.note { color: var(--soft); font-size: 14px; margin: 9px 0 0; }
+.label { display: flex; align-items: center; gap: 11px; font-size: 18px; font-weight: 500; margin-bottom: 11px; }
+.label .num { margin-inline-start: auto; color: var(--pink); font-size: 21px; font-weight: 700; line-height: 1.2; }
+input[type=range] { width: 100%; height: 32px; accent-color: var(--pink); margin: 0; }
 
-#notice { background: var(--sand); border: 1px solid #efdca6; border-radius: 14px; padding: 12px 16px;
-  color: #5c4710; font-weight: 500; }
+.plain { background: var(--paper); border: 1.5px solid var(--pink); border-radius: 99px; color: var(--pink);
+  min-height: 44px; padding: 6px 22px; font-weight: 500; }
+.plain:hover:enabled, .plain.solid { background: var(--pink); color: #fff; }
+.plain.solid:hover:enabled { background: var(--wine); border-color: var(--wine); }
+.plain:disabled { color: #8d93bb; border-color: var(--line); }
+.next::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-inline-start: 11px;
+  border: solid currentColor; border-width: 0 0 2px 2px; transform: rotate(45deg) translate(1px, -1px); }
+#disconnect, #lap, #answers button { border-color: var(--blue); color: var(--blue); }
+#answers button, #lap:enabled, #disconnect:hover, #lap:hover:enabled { background: var(--blue); color: #fff; }
+.choice { display: flex; gap: 4px; background: var(--tint); border-radius: 99px; padding: 5px; }
+.choice button { flex: 1; min-height: 42px; border: 0; border-radius: 99px; background: none; padding: 4px 6px;
+  color: var(--blue); }
+.choice button:hover:enabled:not([aria-pressed=true]) { background: #fff; }
+.choice button[aria-pressed=true] { background: var(--blue); color: #fff; font-weight: 600;
+  box-shadow: 0 4px 12px rgb(0 31 255 / .3); }
+.choice button:disabled:not([aria-pressed=true]) { color: #8d93bb; }
 
-/* What the camera sees. Before connecting: the chosen board */
-#screen { position: relative; aspect-ratio: 16/9; overflow: hidden; border-radius: 12px; margin-inline: auto;
-  background: var(--tint); }
-#screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
-#blank { position: absolute; inset: 0; display: flex; flex-direction: column; }
-#blank div { flex: 1; position: relative; margin: 20px 24px 0; }
-#blank p { margin: 0; padding: 12px 14px 14px; text-align: center; font-weight: 500; }
-#poster { filter: drop-shadow(0 4px 10px rgb(18 48 90 / .18)); }
-#views { margin-top: 12px; }
-#board, #film { width: 100%; display: block; border-radius: 12px; }
+#notice { background: var(--paper); border-inline-start: 9px solid var(--pink); border-radius: 18px; padding: 14px 18px;
+  font-weight: 500; box-shadow: var(--shade); }
+
+/* Before connecting: what this is, and the chosen board */
+#hero { color: #fff; align-self: center; }
+#hero h2 { font-size: clamp(36px, 5.4vw, 68px); font-weight: 700; line-height: 1.06; letter-spacing: -.025em; }
+#hero p { font-size: clamp(18px, 2vw, 26px); line-height: 1.35; margin: 12px 0 0; }
+#hero hr { border: 0; height: 2px; margin: 26px 0 24px; border-radius: 50%;
+  background: linear-gradient(90deg, transparent, var(--ice) 25%, #fff 50%, var(--ice) 75%, transparent);
+  box-shadow: 0 0 18px 1px rgb(127 200 253 / .55); }
+#hero ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; font-size: clamp(18px, 1.9vw, 24px);
+  font-weight: 500; }
+#hero li { display: flex; align-items: center; gap: 12px; }
+#hero .icon { stroke: #fff; width: 30px; height: 36px; stroke-width: 1.8; }
+.live #hero { display: none; }
+.driving :is(nav, #races-card, #runs-card) { display: none; }   /* films wait until the car stands */
+body:not(.live) #camera { background: none; box-shadow: none; padding: 0; }
+#screen { position: relative; }
+#blank { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 42px; color: #fff; }
+#blank div { height: 300px; display: grid; place-content: center; perspective: 1300px; }
+#poster { display: block; max-width: min(100%, 520px); max-height: 300px; border-radius: 6px;
+  transform: rotateX(46deg) rotateZ(-22deg) scale(1.06);
+  box-shadow: -1px 1px 0 #fff, -2px 2px 0 #e9ebff, -4px 4px 0 #d9ddfb, -6px 6px 0 #c6ccf6, -8px 8px 0 #b3bbf0,
+    -26px 30px 34px rgb(0 6 90 / .5); }
+#poster.photo { max-width: min(100%, 560px); border: 9px solid #fff; border-radius: 22px; transform: rotate(-4deg);
+  box-shadow: 0 26px 50px rgb(0 6 90 / .5); }
+#blank p { position: relative; margin: 0; text-align: center; font-size: 17px; }   /* above the shadow of the board */
+
+/* What the camera sees */
+.live #screen { width: 100%; aspect-ratio: 16/9; overflow: hidden; border-radius: 18px; background: var(--deep); }
+#video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#views { margin-top: 14px; }
+#board, #film { width: 100%; display: block; border-radius: 18px; }
 #board { min-height: 110px; }
 #film { min-height: 90px; }
 .film { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 8px; }
 .film input { flex: 1 0 100%; direction: ltr; }
-.film .num { flex: 1; text-align: center; color: var(--soft); }
+.film .num { flex: 1; text-align: center; font-weight: 500; }
 
-/* Instruments */
+/* Instruments, white and pink on blue */
+#gauges { background: var(--panel); color: #fff; }
 .dials { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 figure { margin: 0; text-align: center; }
-figure svg { width: 100%; max-height: 140px; display: block; }
-figcaption { color: var(--soft); font-weight: 500; }
-figcaption b { font-size: 28px; font-weight: 700; line-height: 1.2; color: var(--ink); margin: 0 6px; }
-.arc { fill: none; stroke: var(--tint); stroke-width: 13; }
-#speed-bar { stroke: var(--blue); stroke-dasharray: 0 100; transition: stroke-dasharray .15s steps(3); }
-.back #speed-bar { stroke: #e0a63a; }
+figure svg { width: 100%; max-height: 146px; display: block; }
+figcaption { color: var(--pale); }
+figcaption b { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -.02em; color: #fff; margin: 0 7px; }
+.arc { fill: none; stroke: rgb(255 255 255 / .2); stroke-width: 15; }
+#speed-bar { stroke: #fff; stroke-dasharray: 0 100; transition: stroke-dasharray .15s steps(3); }
+.back #speed-bar { stroke: var(--lilac); }
 #needle, #speed-limit { transform-origin: 100px 108px; transition: transform .15s steps(3); }
-#needle, .hub { fill: var(--ink); }
-#speed-limit { stroke: var(--sky); stroke-width: 5; }
-.dials text { fill: var(--soft); font-size: 12px; font-weight: 500; text-anchor: middle; }
+#needle, .hub { fill: #fff; }
+#speed-limit { stroke: #ff3bae; stroke-width: 7; }
+.dials text { fill: var(--pale); font-size: 12px; font-weight: 500; text-anchor: middle; }
 #wheel-turn { transform-origin: 100px 62px; transition: transform .15s steps(3); fill: none;
-  stroke: var(--ink); stroke-width: 9; }
+  stroke: #fff; stroke-width: 11; }
 #wheel-turn .hub { stroke: none; }
-#wheel-turn .top { stroke: var(--sky); }
+#wheel-turn .top { stroke: #ff3bae; }
 dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(94px, 1fr)); gap: 10px;
-  margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); }
-dt { font-size: 14px; color: var(--soft); }
+  margin: 16px 0 0; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / .25); }
+dt { font-size: 14px; color: var(--pale); }
 dd { margin: 0; font-weight: 600; }
 
 .race { display: flex; justify-content: space-between; gap: 16px; }
-.race h2 { margin: 0; font-size: 15px; font-weight: 500; color: var(--soft); }
-.race .num { font-size: 44px; font-weight: 700; line-height: 1.15; text-align: right; }
+.race h2 { margin: 0; min-height: 28px; font-size: 17px; }
+.race .num { font-size: 58px; font-weight: 700; line-height: 1.15; letter-spacing: -.03em; text-align: right; }
 #laps { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 0; padding: 0; }
-#laps li { background: var(--tint); border-radius: 99px; padding: 3px 13px; font-weight: 500; }
-#laps .best { background: var(--blue); color: #fff; }
-#lap { width: 100%; margin-top: 12px; }
+#laps li { background: var(--tint); border-radius: 99px; padding: 4px 14px; font-weight: 500; }
+#laps .best { background: var(--pink); color: #fff; font-weight: 600; }
+#lap { width: 100%; margin-top: 12px; min-height: 54px; font-size: 19px; }
 canvas { width: 100%; height: 150px; display: block; }
 
-/* The boards to choose from */
-#tracks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-#tracks button { background: var(--paper); border: 1px solid var(--line); border-radius: 14px; padding: 9px 8px 6px;
-  color: var(--soft); font-weight: 500; }
-#tracks button:hover:enabled { border-color: var(--sky); }
-#tracks img { display: block; width: 100%; height: 60px; object-fit: contain; margin-bottom: 5px; }
-#tracks button[aria-pressed=true] { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue);
-  background: var(--tint); color: var(--deep); font-weight: 600; }
+/* The choices before a drive */
+#setup { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 24px 30px; }
+#tracks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+#tracks button { background: var(--tint); border: 0; border-radius: 18px; padding: 10px 7px 7px; color: var(--blue);
+  transition: transform .15s; }
+#tracks button:hover:enabled { transform: translateY(-3px); }
+#tracks img { display: block; width: 100%; height: 50px; object-fit: contain; margin-bottom: 5px; }
+#tracks button[aria-pressed=true] { background: var(--blue); color: #fff; font-weight: 600;
+  box-shadow: 0 4px 12px rgb(0 31 255 / .3); }
 #tracks button:disabled:not([aria-pressed=true]) { opacity: .5; }
 
+/* Our races */
+#races-card { scroll-margin-top: 12px; margin-bottom: 14px; }
+#races-card > h2 { justify-content: center; font-size: clamp(26px, 3.2vw, 38px); margin: 18px 0 20px; text-align: center;
+  text-wrap: balance; }
+.runs { list-style: none; margin: 0; padding: 0; }
+.runs strong { font-weight: 600; }
+.files { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 14px; }
+.files .plain { flex: none; font-size: 16px; min-height: 42px; }
+.files a { display: inline-block; padding: 2px 0; margin-inline-end: 9px; color: inherit; }
+#races { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; }
+#races li { position: relative; display: flex; flex-direction: column; border-radius: 26px; overflow: hidden;
+  background: var(--violet); color: #fff; box-shadow: var(--shade); }
+#races .shot { display: block; width: 100%; height: 148px; object-fit: cover; object-position: bottom; background: var(--lilac); }
+#races li > div:last-child { flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+  padding: 14px 18px 18px; }
+#races strong { font-size: 18px; line-height: 1.35; padding-inline-end: 84px; }
+#races .files { color: #fff; }
+.laps { position: absolute; top: 96px; left: 14px; width: 92px; height: 86px; display: grid; place-content: center;
+  text-align: center; background: var(--pink); color: #fff; font-size: 38px; font-weight: 700; letter-spacing: -.03em;
+  line-height: .95; border-radius: 60% 40% 48% 52% / 52% 44% 56% 48%; transform: rotate(-7deg);
+  box-shadow: 0 6px 16px rgb(0 6 90 / .35); }
+.laps small { font-size: 14px; font-weight: 500; letter-spacing: 0; margin-top: 3px; }
+.practice .laps { background: #fff; color: var(--pink); }
+
+#runs { max-height: 330px; overflow-y: auto; }
+#runs li { border-top: 1px solid var(--line); padding: 14px 0; }
+#runs .files { color: var(--soft); }
+#runs-card, #tests { scroll-margin-top: 12px; }
 details { border-top: 1px solid var(--line); }
-summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 500; }
-summary::before { content: "+"; width: 22px; font-size: 22px; font-weight: 400; color: var(--blue); }
+summary { min-height: 50px; display: flex; align-items: center; cursor: pointer; font-weight: 500; }
+summary::before { content: "+"; width: 24px; font-size: 24px; color: var(--pink); }
 details[open] summary::before { content: "–"; }
 details p { margin: 0 0 10px; }
 details .plain { margin-bottom: 14px; }
-#result { background: var(--tint); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; }
+#result { background: var(--tint); border-radius: 16px; padding: 10px 16px; margin-bottom: 12px; }
 #result p { margin: 4px 0; overflow-wrap: anywhere; }
 
-.runs { list-style: none; margin: 0; padding: 0; }
-#runs { max-height: 330px; overflow-y: auto; }
-#races { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0 28px; }
-.runs li { display: flex; gap: 14px; border-top: 1px solid var(--line); padding: 14px 0; }
-.runs strong { font-weight: 600; }
-.runs .laps { flex: none; width: 60px; height: 60px; display: grid; place-content: center; text-align: center;
-  border-radius: 16px; background: var(--tint); color: var(--deep); font-size: 26px; font-weight: 700;
-  line-height: 1; }
-.runs .laps small { font-size: 12px; font-weight: 500; margin-top: 3px; }
-.real .laps { background: var(--blue); color: #fff; }
-.files { display: flex; align-items: center; gap: 14px; margin-top: 8px; color: var(--soft); font-size: 14px; }
-.files .plain { flex: none; font-size: 15px; min-height: 40px; }
-.files a { display: inline-block; padding: 2px 0; margin-inline-end: 8px; color: inherit; }
-
-footer { position: fixed; inset: auto 0 0; background: var(--paper); z-index: 2; border-top: 1px solid var(--line);
-  box-shadow: 0 -6px 24px rgb(18 48 90 / .08); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+footer { position: fixed; inset: auto 0 0; background: var(--paper); z-index: 2; border-radius: 26px 26px 0 0;
+  box-shadow: 0 -8px 30px rgb(0 22 183 / .16); padding: 13px 14px calc(13px + env(safe-area-inset-bottom)); }
 footer > * { max-width: 1200px; margin: auto; }
-#ask { padding: 4px 0 12px; }
-#ask p { font-size: 19px; font-weight: 600; margin: 0 0 10px; }
+#ask { padding: 4px 4px 14px; }
+#ask p { font-size: 20px; font-weight: 600; margin: 0 0 12px; }
 #answers { display: flex; gap: 10px; }
-#answers button { flex: 1; }
-#pads { padding-bottom: 10px; display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px;
+#answers button { flex: 1; min-height: 54px; font-size: 19px; }
+#pads { padding-bottom: 12px; display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 10px;
   direction: ltr; }
-#pads button { min-height: 80px; border-radius: 16px; border: 1px solid #b9d2ea; background: var(--tint);
-  color: var(--deep); font-size: 19px; font-weight: 600; touch-action: none;
+#pads button { min-height: 82px; border-radius: 26px; border: 1.5px solid var(--blue); background: var(--tint);
+  color: var(--blue); font-size: 20px; font-weight: 600; touch-action: none;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-#pads button.held { background: var(--blue); border-color: var(--blue); color: #fff; }
-#pads button:disabled { color: #93a5ba; border-color: var(--line); }
-.drive { display: flex; gap: 10px; }
-.drive button { flex: 1; min-height: 72px; border: 0; border-radius: 16px; background: var(--blue); color: #fff;
-  font-size: 24px; font-weight: 700; }
-.drive button:hover:enabled { background: var(--deep); }
-.drive button:disabled { background: var(--tint); color: #8b9db3; }
-.drive #stop { flex: 1.8; background: var(--stop); font-size: 28px; line-height: 1.15; }
-body:not(.live) #stop { background: var(--paper); color: var(--stop); box-shadow: inset 0 0 0 1px #e3b9bd; }   /* nothing to stop yet */
-.drive #stop:active { background: #a81f2b; color: #fff; }
-#stop small { display: none; font-size: 14px; font-weight: 500; }
+#pads button.held { background: var(--blue); color: #fff; }
+#pads button:disabled { color: #8d93bb; border-color: var(--line); background: none; }
+.drive { display: flex; gap: 12px; }
+.drive button { flex: 1; min-height: 74px; border: 0; border-radius: 28px; background: var(--pink); color: #fff;
+  font-size: 27px; font-weight: 600; }
+.drive button:hover:enabled { background: var(--wine); }
+.drive button:disabled { background: var(--tint); color: #8d93bb; }
+.drive #connect { font-size: clamp(22px, 2.6vw, 27px); }
+.drive #stop { flex: 1.8; background: var(--paper); color: var(--pink); box-shadow: inset 0 0 0 1.5px var(--pink);
+  font-size: 32px; line-height: 1.05; }
+body:not(.live) #stop { color: #8d93bb; box-shadow: inset 0 0 0 1.5px var(--line); }   /* nothing to stop yet */
+.driving #stop { background: var(--pink); color: #fff; font-weight: 700; }
+.drive #stop:active { background: var(--wine); color: #fff; }
+#stop small { display: none; font-size: 14px; font-weight: 400; }
 
 @media (max-width: 899px) {   /* one column: the board comes right under the camera */
   .column { display: contents; }
-  #board-card { order: 1; }
-  #gauges, #laps-card { order: 2; }
-  #plan-card, #setup { order: 3; }
-  #races-card { order: 4; }
-  #runs-card, #tests { order: 5; }
-  main { gap: 12px; }
-  .card { padding: 14px; }
-  header { min-height: 58px; margin-bottom: 12px; gap: 9px; padding: 8px 12px; }
-  header svg { width: 36px; height: 36px; }
-  h1 { font-size: 17px; }
-  h1 small, .wide { display: none; }
-  #phase { font-size: 14px; padding: 5px 12px; }
-  #disconnect { font-size: 14px; padding: 4px 13px; min-height: 40px; }
-  #blank div { margin: 12px 12px 0; }
-  #blank p { padding: 8px 10px 10px; font-size: 15px; }
+  #setup { order: 1; }
+  #board-card { order: 2; }
+  .live #setup { order: 4; }
+  #gauges, #laps-card { order: 3; }
+  #plan-card { order: 4; }
+  #film-card { order: 5; }
+  #races-card { order: 6; }
+  #runs-card, #tests { order: 7; }
+  nav, .wide, .sky g { display: none; }
+  main { gap: 15px; padding-top: 15px; }
+  .card { padding: 15px; border-radius: 22px; }
+  header { min-height: 60px; gap: 8px; padding: 7px 12px; }
+  .logo { width: 40px; height: 40px; }
+  .logo .icon { width: 29px; height: 19px; }
+  h1 { font-size: 19px; }
+  .sky { inset: 60px 0 auto; height: 190px; }
+  body:not(.live) .sky { height: 560px; }
+  #phase { font-size: 14px; padding: 6px 12px; }
+  #phase::before { width: 8px; height: 8px; margin-inline-end: 6px; }
+  #disconnect { font-size: 14px; padding: 4px 13px; min-height: 38px; }
+  #hero { padding: 6px 4px 0; }
+  #hero hr { margin: 16px 0 14px; }
+  #hero ul { gap: 6px; }
+  #hero .icon { width: 22px; height: 27px; }
+  #blank { gap: 14px; }
+  #blank div { height: 210px; }
+  #poster { max-height: 200px; max-width: 80vw; }
+  #poster.photo { max-width: 88vw; }
+  #blank p { font-size: 15px; }
 }
+@media (max-width: 379px) { h1 { font-size: 16px; } }
 @media (min-width: 900px) {
   main { grid-template-columns: minmax(0, 1.5fr) minmax(350px, 1fr); }
+  body:not(.live) main { grid-template-columns: 1fr 1fr; padding-top: 34px; }
+  body:not(.live) .column { display: contents; }
+  body:not(.live) :is(#notice, #setup, #laps-card, #film-card, #races-card) { grid-column: 1 / -1; }
+  body:not(.live) :is(#setup, #laps-card, #film-card) { order: 1; }
+  body:not(.live) #races-card { order: 2; }
+  body:not(.live) :is(#runs-card, #tests) { order: 3; align-self: start; }
+  body:not(.live) .card { padding: 24px 26px; }
+  .live #setup { grid-template-columns: 1fr; }
   #stop small { display: block; }
-  .live #screen { width: min(100%, max(440px, (100vh - 494px) * 16 / 9)); }
-  .manual #screen { width: min(100%, max(400px, (100vh - 564px) * 16 / 9)); }
-  #gauges { display: grid; grid-template-columns: 1.7fr 1fr; gap: 22px; align-items: center; }
-  figure svg { max-height: 112px; }
-  dl { grid-template-columns: 1fr; gap: 5px; margin: 0; padding: 0; padding-inline-start: 22px; border: 0;
-    border-inline-start: 1px solid var(--line); }
+  .live #screen { max-height: max(248px, 100vh - 545px); }
+  .manual #screen { max-height: max(225px, 100vh - 617px); }
+  #gauges { display: grid; grid-template-columns: 1.8fr 1fr; gap: 24px; align-items: center; }
+  figure svg { max-height: 122px; }
+  dl { grid-template-columns: 1fr; gap: 6px; margin: 0; padding: 0; padding-inline-start: 24px; border: 0;
+    border-inline-start: 1px solid rgb(255 255 255 / .25); }
   dl div { display: flex; justify-content: space-between; align-items: baseline; }
   #pads button { min-height: 60px; }
 }
 @media (min-width: 900px) and (max-height: 740px) {   /* a small laptop: picture and dials without scrolling */
-  header { min-height: 56px; margin-bottom: 12px; padding-block: 6px; }
-  .live #screen { width: min(100%, max(380px, (100vh - 418px) * 16 / 9)); }
-  .manual #screen { width: min(100%, max(340px, (100vh - 488px) * 16 / 9)); }
-  main, .column { gap: 12px; }
+  header { min-height: 58px; padding-block: 6px; }
+  .logo { width: 42px; height: 42px; }
+  .logo .icon { width: 30px; height: 20px; }
+  .sky { inset: 58px 0 auto; }
+  body:not(.live) .sky { height: 330px; }
+  body:not(.live) main { padding-top: 18px; }
+  #hero h2 { font-size: 44px; }
+  #hero p { font-size: 19px; margin-top: 7px; }
+  #hero hr { margin: 14px 0 13px; }
+  #hero ul { font-size: 19px; gap: 6px; }
+  #blank { gap: 12px; }
+  #blank div { height: 195px; }
+  #poster { max-height: 190px; }
+  .live #screen { max-height: max(190px, 100vh - 425px); }
+  .manual #screen { max-height: max(180px, 100vh - 497px); }
+  main, .column { gap: 13px; }
+  .live main { padding-top: 13px; }
   .live .card { padding-block: 13px; }
-  figure svg { max-height: 86px; }
-  dl { gap: 1px; }
+  figure svg { max-height: 88px; }
+  figcaption b { font-size: 28px; }
+  dl { gap: 0; }
+  footer { padding-block: 10px; }
   .drive button { min-height: 56px; }
   #stop small { display: inline; margin-inline-start: 14px; }
 }
@@ -217,19 +311,42 @@ body:not(.live) #stop { background: var(--paper); color: var(--stop); box-shadow
 </style>
 </head>
 <body>
+<svg hidden>
+  <symbol id="i-car" viewBox="0 0 44 28"><path d="M6 20H4.5A2.5 2.5 0 0 1 2 17.5V15c0-1.7 1-2.7 2.6-3l5-1 4-5a4 4 0 0 1 3.2-1.7H38M9.6 11H40M13.7 20h5.6M26.7 20H42"/><circle cx="10" cy="20" r="3.7"/><circle cx="23" cy="20" r="3.7"/></symbol>
+  <symbol id="i-track" viewBox="0 0 44 28"><path d="M40 4H12a10 10 0 0 0 0 20h28M12 14h4M21 14h4M30 14h12"/></symbol>
+  <symbol id="i-wheel" viewBox="0 0 44 28"><circle cx="14" cy="14" r="11.5"/><circle cx="14" cy="14" r="3"/><path d="M2.7 12.5H11M17 12.5h25M14 17v8.5M29 6.5h10M28 20h12"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 44 28"><path d="M4 23a12 12 0 1 1 21 0M14.5 18.5l5.5-9M30 9h11M31 16h8M29 23h13"/><circle cx="14" cy="20" r="1.8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 44 28"><circle cx="14" cy="16" r="10"/><path d="M14 10.5V16l3.5 2.5M11 2h6M14 2v4M29 9h11M30 16h9M28 23h13"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 44 28"><path d="M3 3v18a3 3 0 0 0 3 3h35M8 18l6-7.5 5 4L25 6h14M29 15h9"/></symbol>
+  <symbol id="i-film" viewBox="0 0 44 28"><rect x="2" y="4" width="24" height="20" rx="5.5"/><path d="M11.5 9.7v8.6l7-4.3zM31 9h10M32 14h7M31 19h11"/></symbol>
+  <symbol id="i-check" viewBox="0 0 44 28"><rect x="4" y="5" width="19" height="21" rx="4.5"/><path d="M10 2.5h7v4.5h-7zM9 16.5l3.5 3.5 6-7M28 9h12M29 15h8M28 21h13"/></symbol>
+  <symbol id="i-medal" viewBox="0 0 30 36"><circle cx="15" cy="12.5" r="10.5"/><path d="M8.5 21.5 5 33l5.3-2.2L13.5 35l2.3-11.5M21.5 21.5 25 33l-5.3-2.2L16.5 35M10.5 12.5l3.2 3.2 5.8-6.2"/></symbol>
+</svg>
 <header>
-  <svg viewBox="0 0 44 44" aria-hidden="true"><rect width="44" height="44" rx="13" fill="#1666c5"/>
-    <rect x="12" y="8" width="20" height="28" rx="7" fill="#fff"/>
-    <path d="M15.500 17q6.500-4 13 0v3.500h-13zM15.500 28h13v2q-6.500 3-13 0z" fill="#1666c5"/>
-    <path d="M10.500 13v5M33.500 13v5M10.500 26v5M33.500 26v5" stroke="#9fd2f3" stroke-width="3" stroke-linecap="round"/></svg>
-  <h1>The Amazing Race<small>מכונית שנוהגת לבד, לפי המצלמה שלה</small></h1>
+  <span class="logo"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg></span>
+  <h1>The Amazing Race</h1>
+  <nav aria-label="בדף הזה"><a href="#races-card">המירוצים שלנו</a><a href="#runs-card">נסיעות שמורות</a><a href="#tests">בדיקות</a></nav>
   <span id="phase" role="status">מתחבר ללוח…</span>
   <button id="disconnect" class="plain" hidden>ניתוק</button>
 </header>
+<div class="sky" aria-hidden="true"><svg viewBox="0 0 1400 500" preserveAspectRatio="xMidYMin slice">
+  <defs><linearGradient id="beam"><stop stop-color="#0016b7" stop-opacity="0"/><stop offset=".5" stop-color="#19b5e8" stop-opacity=".55"/><stop offset="1" stop-color="#0016b7" stop-opacity="0"/></linearGradient></defs>
+  <path d="M0 0H560Q470 70 505 150T760 500H0z" fill="#0016b7"/>
+  <path d="M60-20h110L470 520H250z" fill="url(#beam)"/>
+  <path d="M0 395Q170 420 330 500H0z" fill="#f8f9ff"/>
+  <g fill="#fff"><path id="star" d="M700 60q1.5 12.5 14 14-12.5 1.5-14 14-1.5-12.5-14-14 12.5-1.5 14-14z"/>
+    <path d="M118 96q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9zM640 330q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9zM330 26q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7zM1330 392q1 8 9 9-8 1-9 9-1-8-9-9 8-1 9-9z" opacity=".8"/></g></svg></div>
 <main>
   <div class="column">
     <div id="notice" role="alert" hidden></div>
-    <section class="card">
+    <section id="hero">
+      <h2>המכונית נוהגת לבד.</h2>
+      <p>רק לפי המצלמה שלה, על מסלול שמצויר ביד</p>
+      <hr>
+      <ul><li><svg class="icon" aria-hidden="true"><use href="#i-medal"/></svg><span><b id="record"></b> הקפות ברצף, בלי יד אדם</span></li>
+        <li><svg class="icon" aria-hidden="true"><use href="#i-medal"/></svg>5 הקפות בדקה הראשונה</li></ul>
+    </section>
+    <section class="card" id="camera">
       <div id="screen">
         <div id="blank"><div><img id="poster" alt=""></div><p id="hint"></p></div>
         <img id="video" alt="תמונה חיה מהמכונית" hidden></div>
@@ -255,12 +372,12 @@ body:not(.live) #stop { background: var(--paper); color: var(--stop); box-shadow
             <path class="arc" id="speed-bar" d="M20 108a80 80 0 0 1 160 0" pathLength="100"/>
             <text x="20" y="121">0</text><text x="100" y="52">50</text><text x="180" y="121">100</text>
             <path id="speed-limit" d="M8 108h24"/>
-            <path id="needle" d="M96 108 98.500 42h3l2.500 66z"/><circle class="hub" cx="100" cy="108" r="8"/>
+            <path id="needle" d="M96 108 98.5 42h3l2.5 66z"/><circle class="hub" cx="100" cy="108" r="8"/>
           </svg>
           <figcaption>מהירות <b id="speed" class="num"></b></figcaption></figure>
         <figure><svg viewBox="0 0 200 122" aria-hidden="true"><g id="wheel-turn">
             <circle cx="100" cy="62" r="50"/><path d="M52 58h96M100 62v48"/>
-            <circle class="hub" cx="100" cy="62" r="12"/><path class="top" d="M88 13.500a50 50 0 0 1 24 0"/>
+            <circle class="hub" cx="100" cy="62" r="12"/><path class="top" d="M88 13.5a50 50 0 0 1 24 0"/>
           </g></svg>
           <figcaption>הגה <b id="wheel" class="num"></b></figcaption></figure>
       </div>
@@ -272,7 +389,7 @@ body:not(.live) #stop { background: var(--paper); color: var(--stop); box-shadow
         <div><dt>זמן עיבוד</dt><dd id="latency"></dd></div>
       </dl>
     </section>
-    <section class="card" id="races-card">
+    <section id="races-card">
       <h2>המירוצים שלנו: הקפות ברצף, לבד</h2>
       <ul id="races" class="runs"></ul>
     </section>
@@ -280,50 +397,50 @@ body:not(.live) #stop { background: var(--paper); color: var(--stop); box-shadow
 
   <div class="column">
     <section class="card" id="board-card" hidden>
-      <h2>הסימולטור מלמעלה</h2>
+      <h2><svg class="icon" aria-hidden="true"><use href="#i-track"/></svg>הסימולטור מלמעלה</h2>
       <img id="board" alt="הלוח כולו, עם המכונית">
       <p class="note">הקו הכחול הוא הדרך שהמכונית נסעה. הנהג לא רואה את המפה הזו, רק את המצלמה.</p>
     </section>
     <section class="card" id="laps-card" hidden>
-      <div class="race"><div><h2>זמן מאז סע</h2><div id="clock" class="num">0.0</div></div>
+      <div class="race"><div><h2><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg>זמן מאז סע</h2><div id="clock" class="num">0.0</div></div>
         <div><h2>הקפות</h2><div id="lap-count" class="num">0</div></div></div>
       <ol id="laps"></ol>
       <button id="lap" class="plain">סיום הקפה</button>
       <p class="note" id="lap-note"></p>
     </section>
     <section class="card" id="plan-card" hidden>
-      <h2>מהירות מתוכננת לשניות הקרובות</h2>
+      <h2><svg class="icon" aria-hidden="true"><use href="#i-graph"/></svg>מהירות מתוכננת לשניות הקרובות</h2>
       <canvas id="plan" role="img" aria-label="גרף המהירות המתוכננת"></canvas>
     </section>
     <section class="card" id="setup">
-      <div class="field"><div class="label">מכונית</div>
+      <div class="field"><div class="label"><svg class="icon" aria-hidden="true"><use href="#i-car"/></svg>מכונית</div>
         <div id="sources" class="choice" role="group" aria-label="מכונית">
           <button data-source="sim">סימולטור</button>
           <button data-source="car">אמיתית</button></div>
         <p class="note" id="source-note"></p></div>
-      <div class="field" id="track-field"><div class="label">לוח</div>
+      <div class="field" id="track-field"><div class="label"><svg class="icon" aria-hidden="true"><use href="#i-track"/></svg>לוח</div>
         <div id="tracks" role="group" aria-label="לוח">
           <button data-track="white_1"><img alt="">לבן</button>
           <button data-track="pink_1"><img alt="">ורוד 1</button>
           <button data-track="pink_2"><img alt="">ורוד 2</button></div></div>
-      <div class="field"><div class="label">מי נוהג</div>
+      <div class="field"><div class="label"><svg class="icon" aria-hidden="true"><use href="#i-wheel"/></svg>מי נוהג</div>
         <div id="modes" class="choice" role="group" aria-label="מי נוהג">
           <button data-mode="race">מירוץ</button>
           <button data-mode="lane">נתיב</button>
           <button data-mode="manual">ידני</button></div>
         <p class="note" id="mode-note"></p></div>
-      <div class="field"><label class="label" for="limit">מהירות מרבית
+      <div class="field"><label class="label" for="limit"><svg class="icon" aria-hidden="true"><use href="#i-gauge"/></svg>מהירות מרבית
         <span id="limit-text" class="num"></span></label>
         <input id="limit" type="range" min="10" max="40" step="1">
         <p class="note" id="limit-note"></p></div>
     </section>
     <section class="card" id="runs-card">
-      <h2>נסיעות שמורות במחשב הזה</h2>
+      <h2><svg class="icon" aria-hidden="true"><use href="#i-film"/></svg>נסיעות שמורות במחשב הזה</h2>
       <ul id="runs" class="runs"></ul>
       <p class="note">אפשר לצפות כאן רק כשהמכונית עומדת. סרטון שהורדתם פותחים בנגן וידאו.</p>
     </section>
     <section class="card" id="tests">
-      <h2>בדיקות</h2>
+      <h2><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>בדיקות</h2>
       <div id="result" role="status" hidden></div>
       <p class="note" id="tools-note" style="margin:0 0 10px">כדי להפעיל בדיקה צריך קודם להתחבר.</p>
       <details name="tool"><summary>בדיקת המכונית</summary>
@@ -398,11 +515,12 @@ const RACES = {   // in docs/races, in this order: laps in a row, and what it wa
   "real-car-2": [5, "המכונית האמיתית, לוח לבן"],
   "simulation": [6, "הסימולטור, לוח ורוד 1. דקה אחת"],
   "simulation-our-car": [5, "הסימולטור עם המידות של המכונית שלנו, לוח לבן. דקה אחת"]};
+const SHOTS = {"real-car-4": 6};   // the moment of the picture on its card, in seconds
 const FILES = {"overlay-floor-only.mp4": "סרטון עם סימונים", "overlay.mp4": "סרטון עם סימונים",
   "raw.mp4": "סרטון מקורי", "commands.csv": "פקודות", "telemetry.csv": "נתונים"};
 
 let state = {phase: "idle", laps: []};
-let source = "sim", track = "white_1", view = "overlay";
+let source = "sim", track = "pink_1", view = "overlay";
 let seq = 0, shownSeq = 0, driveSeq = 0;
 let wantDrive = false;   // only while true do heartbeats keep the car moving
 let receivedMs = 0, refusal = "", lostSince = 0;
@@ -551,6 +669,7 @@ function showVideo() {
 }
 function showPoster() {   // before connecting: the chosen board, or what the real car saw in a race
   const car = source === "car";
+  $("poster").className = car ? "photo" : "";
   const picture = car ? link("/picture", "&run=real-car-1&file=overlay-floor-only.mp4&at=3")
     : link("/track", `&name=${track}`);
   if ($("poster").dataset.shown !== picture) $("poster").src = $("poster").dataset.shown = picture;
@@ -709,7 +828,7 @@ function render() {
   $("go").disabled = phase !== "ready" || !state.video;
   const pads = manual && live && phase !== "tool";
   document.body.classList.toggle("manual", pads);
-  document.body.classList.toggle("driving", phase === "driving");
+  document.body.classList.toggle("driving", ["driving", "tool"].includes(phase));
   $("pads").hidden = !pads;
   for (const pad of all("[data-pad]")) pad.disabled = phase !== "driving" || !state.pilot;
 
@@ -767,7 +886,7 @@ function render() {
     $("question").textContent = question.text;
     $("answers").replaceChildren(...question.buttons.map(({answer, text}) => {
       const button = element("button", text);
-      button.className = "plain main";
+      button.className = "plain";
       button.onclick = () => ask("answer", {id: question.id, answer});
       return button;
     }));
@@ -805,8 +924,8 @@ function drawPlan({time_s: times, speed_cm_s: speeds}) {
   const x = s => left + (right - left) * s / lastS;
   const y = v => bottom - (bottom - top) * v / most;
   pen.lineWidth = 1;
-  pen.strokeStyle = "#dce8f4";
-  pen.fillStyle = "#566c88";
+  pen.strokeStyle = "#dfe3fb";
+  pen.fillStyle = "#565b80";
   for (const value of [0, most / 2, most]) {
     pen.beginPath(); pen.moveTo(left, y(value)); pen.lineTo(right, y(value)); pen.stroke();
     pen.textAlign = "right"; pen.direction = "ltr";
@@ -821,7 +940,7 @@ function drawPlan({time_s: times, speed_cm_s: speeds}) {
   if (times.length < 2) return;
   pen.save();
   pen.beginPath(); pen.rect(left, 0, right - left + 2, height); pen.clip();
-  pen.strokeStyle = "#1666c5"; pen.fillStyle = "#d8ebfa"; pen.lineWidth = 3; pen.lineJoin = "round";
+  pen.strokeStyle = "#001fff"; pen.fillStyle = "#dfe3ff"; pen.lineWidth = 4; pen.lineJoin = "round";
   pen.beginPath();
   times.forEach((s, k) => k ? pen.lineTo(x(s), y(speeds[k])) : pen.moveTo(x(s), y(speeds[k])));
   pen.stroke();
@@ -842,8 +961,12 @@ function runRow(run) {
     const big = element("div", laps);
     big.className = "laps";
     big.append(element("small", "הקפות"));
-    row.append(big);
-    row.className = run.name.startsWith("real") ? "real" : "";
+    const shot = element("img", "");
+    shot.className = "shot";
+    shot.alt = "";
+    shot.onerror = () => { shot.hidden = true; };   // during a drive the computer has no time for it
+    row.append(shot, big);
+    row.className = run.name.startsWith("real") ? "real" : "practice";
   }
   row.append(rest);
   const files = element("div", ""), links = element("span", "הורדה: ");
@@ -852,7 +975,9 @@ function runRow(run) {
   const video = Object.keys(FILES).find(file => file.startsWith("overlay") && file in run.files);
   if (video) {
     const button = element("button", "צפייה");
-    button.className = "plain";
+    button.className = laps ? "plain solid next" : "plain next";
+    if (laps) row.querySelector(".shot").src =
+      link("/picture", `&run=${run.name}&file=${video}&at=${SHOTS[run.name] || 4}`);
     button.onclick = () => openFilm(laps ? `${laps} הקפות ברצף. ${title}` : title, run.name, video,
       run.seconds);
     files.append(button);
@@ -875,11 +1000,14 @@ async function loadRuns() {
     const runs = await answer.json(), order = Object.keys(RACES);
     const mine = runs.filter(run => !RACES[run.name]).map(runRow);
     $("runs").replaceChildren(...(mine.length ? mine : [element("li", "אין עדיין נסיעות.")]));
-    $("races").replaceChildren(...runs.filter(run => RACES[run.name])
-      .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)).map(runRow));
+    if (!$("races").querySelector(".shot:not([hidden])"))   // they do not change
+      $("races").replaceChildren(...runs.filter(run => RACES[run.name])
+        .sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name)).map(runRow));
   } catch { /* the next change of phase tries again */ }
 }
 
+$("record").textContent = Math.max(...Object.entries(RACES)
+  .filter(([name]) => name.startsWith("real")).map(([, [laps]]) => laps));
 render();
 loadRuns();
 heartbeat();
