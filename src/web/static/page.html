@@ -214,6 +214,8 @@ summary::before { content: "+"; width: 24px; font-size: 24px; color: var(--pink)
 details[open] summary::before { content: "–"; }
 details p { margin: 0 0 10px; }
 details .plain { margin-bottom: 14px; }
+details .why { font-weight: 500; }
+.why:empty { display: none; }
 #result { background: var(--tint); border-radius: 16px; padding: 10px 16px; margin-bottom: 12px; }
 #result p { margin: 4px 0; overflow-wrap: anywhere; }
 
@@ -537,16 +539,18 @@ body:not(.live) #stop { color: #8d93bb; box-shadow: inset 0 0 0 1.5px var(--line
     <section class="card" id="tests">
       <h2><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg>בדיקות</h2>
       <div id="result" role="status" hidden></div>
-      <p class="note" id="tools-note" style="margin:0 0 10px">כדי להפעיל בדיקה צריך קודם להתחבר.</p>
       <details name="tool"><summary>בדיקת המכונית</summary>
         <p>הרימו את המכונית כך שכל הגלגלים באוויר. היא תזיז את ההגה ואת המנוע ותשאל מה ראיתם.</p>
+        <p class="why"></p>
         <button class="plain" data-tool="check">התחלת הבדיקה</button></details>
       <details name="tool"><summary>בדיקת המנוע</summary>
         <p>הרימו את המכונית כך שכל הגלגלים באוויר. העוצמה תעלה בהדרגה עד שהמנוע יזוז.</p>
+        <p class="why"></p>
         <button class="plain" data-tool="motor">התחלת הבדיקה</button></details>
       <details name="tool"><summary>מדידת השהיה</summary>
         <p>שימו את המכונית על המסלול עם חצי מטר פנוי לפניה. היא תיסע קדימה חמש פעמים,
           בכל פעם דחיפה קצרה.</p>
+        <p class="why"></p>
         <button class="plain" data-tool="latency">התחלת המדידה</button></details>
     </section>
   </div>
@@ -993,9 +997,9 @@ function render() {
     }));
   }
   for (const b of all("[data-tool]")) b.disabled = phase !== "ready";
-  $("tools-note").hidden = phase === "ready" || phase === "tool";
-  $("tools-note").textContent = phase === "driving" ? "כדי להפעיל בדיקה צריך קודם לעצור." :
-    "כדי להפעיל בדיקה צריך קודם להתחבר.";
+  const why = ["ready", "tool"].includes(phase) ? "" :
+    phase === "driving" ? "קודם צריך לעצור." : "קודם לוחצים על התחברות, בסרגל למטה.";
+  for (const note of all(".why")) note.textContent = why;   // above the gray button
   $("result").hidden = !state.result;
   if (state.result) $("result").replaceChildren(
     ...state.result.lines.map(line => element("p", line)));
