@@ -8,8 +8,10 @@ recording of every race, and tests.
 directions. The goal was 5, and the pass mark is 1. In five real videos of the course, the road is found
 in 88% to 100% of the pictures.
 
-**On our own car.** *To be written after the races, from the table in [testing.md](testing.md#races-on-the-real-car).*
-So far, video, motor and steering work, and it drove by camera for a while before it left the road.
+**On our own car.** In a [recorded race](races/real-car-1) on our white board, at 40% speed, it drove 5 laps in the
+first minute and 9 in a row, with nobody touching the controls. The best lap took 10.0 s, and the pass mark is 60 s. It stopped
+by itself a few times and went on. After the ninth lap it turned too much at the end of a bend, crossed the border
+and followed the road next to it. This is one race, on one board: more races are needed to know how often it succeeds.
 
 **What we learned**
 

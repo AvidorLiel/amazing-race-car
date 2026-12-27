@@ -64,7 +64,11 @@ The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 | Laps in one minute, `pink_1`, 80% speed | **6.1**, no lane exit, both directions | simulator |
 | Same, over the real UDP link code in real time | **6.1**, no lane exit | simulated car |
 | Road found in real pictures | **88% to 100%** in 5 videos, 5,268 pictures | real videos |
-| Our own car | **not filled in yet** | [docs/testing.md](docs/testing.md#races-on-the-real-car) |
+| **Our own car**, white board, 40% speed | **5 laps in the first minute**, 9 in a row, best lap 10.0 s | [recorded race](docs/races/real-car-1) |
+
+![Our own car driving by itself](docs/media/real-car-race.jpg)
+
+*Our own car, driving by itself. The upper part of the picture is cut out, because people are visible in it.*
 
 ![The same driver in the simulator](docs/media/simulation-overlay.jpg)
 

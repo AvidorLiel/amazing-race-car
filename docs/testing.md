@@ -27,11 +27,11 @@ One recorded race is in [races/simulation](races/simulation): `raw.mp4`, `overla
 ## Races on the real car
 
 Every `drive` is saved in `runs/<time>/` with the same four files. Fill in one row for each race, also
-the bad ones. **No race on our car has been written down yet.**
+the bad ones.
 
 | Date and time | Car | Track | Speed limit | Laps in 60 s | Best lap | Lane exits | Backed up | Video link |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | | | |
+| 27 Dec, night | not noted | white board | 40% | 5 | 10.0 s | none seen in 9 laps, then left the lane | 1 in the first minute | [race 1](races/real-car-1) |
 | | | | | | | | | |
 | | | | | | | | | |
 
@@ -48,6 +48,6 @@ well for a while, and then left the road. That was not timed.
 | Turning circle, left, with byte 64 | 31 cm | | not used any more: full lock is now 32 |
 | Turning circle, right, with byte 192 | 44.5 cm | | not used any more: full lock is now 224 |
 | Turning circle at full lock, left / right | | | `car` in `configs/real.yaml` |
-| Delay | | | `car` in `configs/real.yaml` |
+| Delay, from two recorded drives of 27 Dec (car not noted) | 0.23 s | | `car` in `configs/real.yaml` |
 | Speed at 35% and at 80% | | | `configs/race.yaml` |
 | Stops alone when Wi-Fi drops | | | |
