@@ -165,6 +165,38 @@ that turns 19 and 22 degrees, white board, 40%, late pictures, 12 s each, two dr
 
 Some of these changes are needed: the board has bends to both sides. `test_the_car_of_the_afternoon_does_not_zigzag` keeps it so.
 Aiming farther ahead (`lookahead_cm: 8`) calmed the car too. But then a fast simulated car left the lane in a bend, so it stays at 6.5.
+
+### Second try: gentle corrections
+
+This was not enough: with these two numbers the real car still swung, and left the road. So we filmed a drive from above
+with a phone, and measured the real car in that video, with the size of the board as the ruler:
+
+| | Settings until then | In the video |
+| --- | --- | --- |
+| Speed at 40% | 34 cm/s | **26 cm/s** |
+| Full lock to the left and to the right | 18 and 20 degrees | **18.3 and 21.3 degrees** |
+| Wheel at 50% | straight | **3 degrees to the right** |
+| Swing on the straight | | nose 20 to 25 degrees to each side, 2 to 3 cm off the middle |
+
+The last line is the problem. The picture shows the car as it was, and the wheels answer about a quarter of a second later:
+7 cm of driving. A strong correction has turned the car too far by then, so it needs one to the other side.
+
+Now the driver prefers to turn just as the road turns (`gentle` in `configs/race.yaml`). A small mistake gets a small
+correction, and only a car that is about to leave the lane turns hard. For a car that is 1 cm off, the wheel moved 21% before,
+and does not move at all now. For 2 cm and a nose 10 degrees off it was 72%, and is 37%.
+
+A test in the simulator: the car is on the long straight of the white board, pushed 25 degrees aside, four times in each line.
+How far does its nose still swing 1.6 s later? The later pictures and the sharper car stand for what we do not know exactly.
+
+| The car | Pictures | Before | Now |
+| --- | --- | --- | --- |
+| as measured | on time | 2 degrees | 2 degrees |
+| as measured | 0.08 s later | 9 degrees | 3 degrees |
+| turns 25% sharper | on time | 3 degrees | 3 degrees |
+| turns 25% sharper | 0.08 s later | 15 degrees, 5 lane exits | 6 degrees, 2 lane exits |
+
+Three more changes make the answer quicker or more exact: the command leaves before the picture is drawn, Windows is asked for
+exact short waits (it rounded every one up to 15.6 ms), and the clock is exact too (it moved in the same steps).
 **Not driven yet on the real car.**
 
 ## Our own car

@@ -46,8 +46,9 @@ MAX_LINE_CM = 36.0
 BACK_AFTER_CM, BACK_UNTIL_CM = 10.0, 18.0  # a car that is over the edge must be on the road between these
 KEEP_BEST = 300                            # lines kept after each step
 SAME_PLACE = np.array([0.5, 0.5, math.radians(5)])  # closer than this, keep only the better one
-OUTSIDE_COST = 20.0                        # per cm squared over the edge
+OUTSIDE_COST = 60.0                        # per cm squared over the edge
 WHEEL_CHANGE_COST = 0.15
+BEND_CM = 6.0                              # how much the road turns is measured over this length
 # The map of distances from the middle of the road
 CELLS_PER_CM = 5
 MAP_BACK_CM, MAP_AHEAD_CM, MAP_SIDE_CM = 15.0, 50.0, 45.0
@@ -287,12 +288,16 @@ def find_line(road: np.ndarray, bend_now: float, car: CarConfig, half_lane_cm: f
     It tries wheel positions step by step, like a chess player: from every place reached so
     far try every wheel position, and keep only the best few hundred. A line is bad if a corner
     of the car leaves the lane, a little bad if it is off the middle or moves the wheel a lot.
+
+    It is also a little bad to turn more or less than the road itself (race.gentle). So a small mistake
+    is corrected slowly, and only a car that is about to leave the lane turns hard.
     """
     along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(road, axis=0), axis=1))]) \
         if len(road) else np.zeros(1)
     if along[-1] <= 0:
         return None
-    left_cm = along[-1] - along[int(np.linalg.norm(road, axis=1).argmin())]
+    start_cm = along[int(np.linalg.norm(road, axis=1).argmin())]
+    left_cm = along[-1] - start_cm
     steps = int(min(left_cm, MAX_LINE_CM) / STEP_CM)
     if steps < 1:
         return None
@@ -303,11 +308,13 @@ def find_line(road: np.ndarray, bend_now: float, car: CarConfig, half_lane_cm: f
                       math.radians(car.max_steer_left_deg))
     bends = np.tan(WHEEL_CHOICES * limits) / car.wheelbase_cm
     change_unit = np.abs(bends).max()
+    road_bends = np.clip(_bends_of(road, along, start_cm + STEP_CM * (np.arange(steps) + 0.5)),
+                         bends.min(), bends.max())
 
     places = np.zeros((1, 3))                  # forward, right, heading
     last_bend, cost = np.array([bend_now]), np.zeros(1)
     history: list[tuple[np.ndarray, np.ndarray]] = []
-    for _ in range(steps):
+    for road_bend in road_bends:
         parent = np.repeat(np.arange(len(places)), len(bends))
         bend = np.tile(bends, len(places))
         old = places[parent]
@@ -318,6 +325,7 @@ def find_line(road: np.ndarray, bend_now: float, car: CarConfig, half_lane_cm: f
         over = np.maximum(0, _lookup(off_road, _body(new, corners)).max(1) - room)
         total = (cost[parent] + OUTSIDE_COST * over ** 2
                  + race.center_pull * _lookup(off_road, new[:, None, :2])[:, 0] ** 2
+                 + race.gentle * ((bend - road_bend) / change_unit) ** 2
                  + WHEEL_CHANGE_COST * ((bend - last_bend[parent]) / change_unit) ** 2)
         best = np.argsort(total)
         cell = np.round(new[best] / SAME_PLACE).astype(np.int64) @ np.array([1, 1000, 1000000])
@@ -330,6 +338,14 @@ def find_line(road: np.ndarray, bend_now: float, car: CarConfig, half_lane_cm: f
         line.append(places[index, :2])
         index = parent[index]
     return np.vstack([np.zeros(2), line[::-1]])
+
+
+def _bends_of(road: np.ndarray, along: np.ndarray, places_cm: np.ndarray) -> np.ndarray:
+    """How much the road turns at these places along it, in radians per centimeter."""
+    steps = np.diff(road, axis=0)
+    heading, middle = np.unwrap(np.arctan2(steps[:, 1], steps[:, 0])), (along[1:] + along[:-1]) / 2
+    before, after = (np.interp(places_cm + side * BEND_CM / 2, middle, heading) for side in (-1, 1))
+    return (after - before) / BEND_CM
 
 
 def _add_what_follows(road: np.ndarray, old: np.ndarray) -> np.ndarray:

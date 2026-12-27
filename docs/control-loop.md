@@ -72,7 +72,9 @@ pictures it stands and waits for a good one.
 
 **4. The line.** A car cannot turn as sharply as it likes. So from where it is, we try nine wheel positions,
 then nine more from each of those, and so on, and keep the best 300 each time. A line is bad if a corner of the
-car crosses a border. This is why it swings out before a tight bend, like a bus.
+car crosses a border. This is why it swings out before a tight bend, like a bus. It is also a little bad to turn more
+or less than the road itself turns. So a small mistake gets a small correction, and only a car that is about to leave the
+lane turns hard (`gentle` in `configs/race.yaml`).
 
 **5. Speed.** Each point ahead gets a limit: the sharper the bend, the slower. Then we go backward from
 the far end and lower the speeds, so that there is time to brake. The end of what we see counts as a stop, so the
@@ -82,7 +84,8 @@ car never drives faster than it can see.
 passes through it: `angle = atan(2 * wheelbase * sin(a) / distance)`, where `a` is the direction to the point.
 Commands take time to arrive, so we aim from where the car *will be*, not from where the picture was taken.
 If the wheels turn more than the settings say, every correction is too strong: the car is on the other side before it
-can stop, and corrects back. That is [the zigzag of 27 December](benchmark/race.md#the-zigzag-of-27-december).
+can stop, and corrects back. That is [the zigzag of 27 December](benchmark/race.md#the-zigzag-of-27-december). The gentle
+line of step 4 is there for the same reason.
 
 **7. Recovery.** A little over the border, but the way ahead leads back onto the road within 10 cm: just drive on, slowly.
 Off the road with no such way, or blind for 0.12 s: stop and look again. If the car stands on the road, or now sees a way back, drive on.

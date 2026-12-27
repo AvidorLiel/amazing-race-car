@@ -5,6 +5,7 @@ import numpy as np
 import pytest
 
 from src.control.lane_driver import load_driver_config, with_speed
+from src.control.pure_pursuit import wheel_toward
 from src.control.race_driver import RaceDriver, _add_what_follows, find_line
 from src.core.road import Road, SpeedPlan
 from src.core.types import Pose
@@ -123,6 +124,30 @@ def test_line_knows_that_the_car_turns_wider_to_the_left(world, race):
     turned_right, turned_left = (np.interp(10, line[:8, 0], np.abs(line[:8, 1]))
                                  for line in (right, left))
     assert turned_left > turned_right + 0.3            # so it must start turning earlier
+
+
+def correction(world, race, right_cm, nose_right_deg):
+    """How much of the wheel a mistake gets on a straight road: 0 is straight on, 1 is full lock."""
+    nose, ahead = math.radians(nose_right_deg), np.arange(-8, 34, 0.5)
+    road = np.column_stack([ahead * math.cos(nose), -ahead * math.sin(nose) - right_cm])
+    line = find_line(road, 0.0, world.car, 6.0, race)
+    along = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    goal = [np.interp(race.lookahead_cm, along, line[:, k]) for k in (0, 1)]
+    wheel = wheel_toward(*goal, world.car.wheelbase_cm, world.car.max_steer_left_deg,
+                         world.car.max_steer_right_deg)
+    return abs(wheel - 50) / 50
+
+
+def test_a_small_mistake_gets_a_small_correction(world, race):
+    """The wheels answer a quarter of a second late. A strong correction has turned the car too far by
+    then, so it needs one to the other side, and the car swings until it leaves the road."""
+    assert correction(world, race, 1, 0) < 0.2
+    assert correction(world, race, 0, 10) < 0.45
+    assert correction(world, race, 2, 10) < 0.6
+
+
+def test_near_the_border_the_correction_is_strong(world, race):
+    assert correction(world, race, 3, 15) > 0.7
 
 
 def test_no_road_gives_no_line(world, race):

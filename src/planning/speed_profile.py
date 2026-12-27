@@ -23,7 +23,7 @@ from src.core.road import SpeedPlan
 STEP_CM = 1.0
 MIN_ROAD_CM = 2.0
 MAY_BE_ZERO = ("min_drive_pct", "turn_early_s", "side_margin_cm",
-               "center_pull")
+               "center_pull", "gentle")
 HOLD_SHARE = 0.15              # less than this share of full acceleration counts as holding
 
 
@@ -40,6 +40,7 @@ class RaceConfig:
     turn_early_s: float
     side_margin_cm: float
     center_pull: float
+    gentle: float
     min_road_confidence: float
     trusted_ahead_cm: float
     learned_ahead_cm: float
@@ -60,8 +61,8 @@ class RaceConfig:
                 raise ValueError(f"race.{f.name} must be positive")
         if not 0 <= self.min_drive_pct <= 100:
             raise ValueError("race.min_drive_pct must be in [0, 100]")
-        if min(self.side_margin_cm, self.center_pull, self.turn_early_s) < 0:
-            raise ValueError("race.side_margin_cm, center_pull and turn_early_s "
+        if min(self.side_margin_cm, self.center_pull, self.gentle, self.turn_early_s) < 0:
+            raise ValueError("race.side_margin_cm, center_pull, gentle and turn_early_s "
                              "cannot be negative")
 
 

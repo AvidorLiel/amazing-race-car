@@ -24,6 +24,8 @@ race:
                              # time. If it cuts the inside of bends, lower it
   side_margin_cm: 1.2        # [estimated] free space to keep between the car body and a black line
   center_pull: 0.02          # [estimated] how much the car prefers the middle of the road
+  gentle: 2.0                # [estimated] how much it prefers to turn just as the road turns. Higher:
+                             # smaller corrections. It swings less, and returns to the middle slower
   min_road_confidence: 0.4   # [estimated] below this the segmented road is not followed
   trusted_ahead_cm: 25.0     # [estimated] speed is planned only on road nearer than this. In
                              # the simulator the middle is within 1 cm there in 4 of 5 pictures
