@@ -39,7 +39,7 @@ def main() -> None:
             raise SystemExit(f"Cannot use port {args.port} ({problem}). Is another dashboard "
                              "open? Close it, or add --port 8001.") from None
         with server:
-            print_addresses(args.port, token, args.phone)
+            print_addresses(args.port, token, args.phone, args.fake)
             server.serve_forever()
     except KeyboardInterrupt:
         print("Stopping the car...")
@@ -47,7 +47,7 @@ def main() -> None:
         session.close()
 
 
-def print_addresses(port: int, token: str, phone: bool) -> None:
+def print_addresses(port: int, token: str, phone: bool, fake: bool) -> None:
     print(f"This computer:  http://127.0.0.1:{port}/?token={token}", flush=True)
     if not phone:
         return
@@ -57,9 +57,11 @@ def print_addresses(port: int, token: str, phone: bool) -> None:
     for address in addresses:
         network = "phone on the car's Wi-Fi" if address.startswith(car_network) else "phone"
         print(f"{network}:  http://{address}:{port}/?token={token}", flush=True)
-    if not any(a.startswith(car_network) for a in addresses):
-        print("This computer is not on the car's Wi-Fi yet. Join it and start again to get the "
+    if not fake and not any(a.startswith(car_network) for a in addresses):
+        print("This computer is not on the car's Wi-Fi yet. After you join it, there is a new "
               "address for a phone there.", flush=True)
+    print("Easier: open the first address on this computer. A button at the top of the page shows "
+          "a code that the phone can scan.", flush=True)
     print("Anyone with this address can drive the car.", flush=True)
 
 

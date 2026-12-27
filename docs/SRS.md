@@ -50,6 +50,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | FR-18 | Drive on when the pictures come late and unevenly | S | `test_late_video`, `test_car` |
 | FR-19 | Do not steer by a picture that lost a part on the way | S | `test_broken_picture`, `test_late_video`, `test_car` |
 | FR-20 | The page shows the simulated board from above with the car on it, for each of our boards, and plays the saved races | S | `test_web_board_and_player`, `test_dashboard` |
+| FR-21 | A phone or a tablet opens the page by scanning a code from the computer's screen | S | `test_dashboard` |
 | FR-15 | A guided check of steering, motor, delay and Wi-Fi of the real car | S | `test_car`, `test_video_check` |
 
 ## 4. Quality requirements

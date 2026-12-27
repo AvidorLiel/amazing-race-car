@@ -370,6 +370,21 @@ def test_the_page_fits_a_phone_held_upright_or_sideways(desk):
         assert f"env(safe-area-inset-{side})" in page
 
 
+def test_a_phone_opens_the_page_by_scanning_a_code(desk, monkeypatch):
+    monkeypatch.setattr("src.web.server.lan_addresses", lambda: ["127.0.0.1", "10.0.0.7"])
+    phones, code = "/phones?token=good-token", "/code?token=good-token&name="
+    assert json.loads(desk.request("GET", phones)[1]) == []  # without --phone no phone can come in
+    assert desk.request("GET", code + "127.0.0.1")[0] == 404
+    desk.server.phones = True
+    assert json.loads(desk.request("GET", phones)[1]) == ["127.0.0.1", "10.0.0.7"]
+    status, png = desk.request("GET", code + "127.0.0.1")
+    picture = cv2.imdecode(np.frombuffer(png, np.uint8), cv2.IMREAD_GRAYSCALE)
+    site, address = f"http://127.0.0.1:{desk.port}", cv2.QRCodeDetector().detectAndDecode(picture)[0]
+    assert status == 200 and address == site + "/?token=good-token"
+    assert desk.request("GET", address.removeprefix(site))[0] == 200
+    assert desk.request("GET", code + "evil.com")[0] == 404
+
+
 def test_the_page_starts_at_the_speed_that_its_note_recommends(desk):
     page = desk.request("GET", "/?token=good-token")[1].decode()
     recommended = int(re.search(r"התחילו ב-(\d+)%", page)[1])

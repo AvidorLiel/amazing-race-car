@@ -13,6 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import cv2
+
 from src.web.board import TRACKS, start_picture
 from src.web.session import CarSession, Refused
 from src.web.video import VIEWS
@@ -31,12 +33,16 @@ class DashboardServer(ThreadingHTTPServer):
 
     def __init__(self, session: CarSession, host: str, port: int, token: str) -> None:
         self.session, self.token = session, token
+        self.phones = host == "0.0.0.0"  # other devices on the network may open the page
         super().__init__((host, port), Handler)
 
     def server_bind(self) -> None:
         # HTTPServer looks up the computer's name here, which is slow without internet.
         socketserver.TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
+
+    def phone_addresses(self) -> list[str]:
+        return lan_addresses() if self.phones else []
 
     def handle_error(self, request: object, client_address: object) -> None:
         """A page that was closed in the middle of an answer is not worth a message."""
@@ -68,6 +74,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(200, "image/jpeg", start_picture(name))
         if url.path == "/font" and name in FONTS:
             return self._send(200, "font/woff2", FONTS[name].read_bytes())
+        if url.path == "/phones":
+            return self._send_json(200, self.server.phone_addresses())
+        if url.path == "/code" and name in self.server.phone_addresses():
+            return self._send(200, "image/png", scan_code(
+                f"http://{name}:{self.server.server_port}/?token={self.server.token}"))
         if url.path == "/picture":
             return self._send_picture(*(query.get(key, [""])[0] for key in ("run", "file", "at")))
         self._send_json(404, {"error": "not_found"})
@@ -181,6 +192,14 @@ ACTIONS: dict[str, Callable[[CarSession, str, dict], None]] = {
     "tool": lambda session, page, data: session.tool(page, data["name"]),
     "answer": lambda session, page, data: session.answer(data["id"], data["answer"]),
 }
+
+
+def scan_code(text: str) -> bytes:
+    """A QR code as a PNG. The white edge is part of it: a camera finds the code by its edge."""
+    code = cv2.resize(cv2.QRCodeEncoder_create().encode(text), None, fx=8, fy=8,
+                      interpolation=cv2.INTER_NEAREST)
+    code = cv2.copyMakeBorder(code, 32, 32, 32, 32, cv2.BORDER_CONSTANT, value=255)
+    return cv2.imencode(".png", code)[1].tobytes()
 
 
 def lan_addresses(car_ip: str = "172.16.11.1") -> list[str]:

@@ -11,7 +11,8 @@ One web page that connects, drives, tests and shows everything: the simulator, t
 | `-m tools.dashboard` | Simulated or real car. The page works only on this computer |
 | `-m tools.dashboard --phone` | Also from a phone on the same Wi-Fi |
 
-Open the address it prints. For the real car, join the car's Wi-Fi first and close the phone app.
+Open the address it prints. With `--phone`, the button "פתיחה בטלפון" at the top of the page shows a code: scan it with the phone's
+camera, and the page opens there. For the real car, join the car's Wi-Fi first and close the phone app.
 The page itself needs no internet. Ctrl+C in the terminal stops the car and ends the program.
 
 ## Driving
@@ -68,14 +69,19 @@ On 27 December, with the simulated car:
   the bars are thin, and the board is beside the camera.
 - **The engine of Safari** (WebKit): a phone upright and sideways, a tablet and a computer. The live pictures, the letters and a drive work.
 - **Use:** connect, "סע", driving a lap, "עצור", SPACE, and the recording in the list, on the white board and on `pink_1`. Driving by hand
-  with two fingers. A question of a test, and "עצור" while it waits. Watching a race, pausing it and moving its slider.
+  with two fingers. A question of a test, and "עצור" while it waits. Watching a race, pausing it and moving its slider. Scanning the code from
+  a picture of the screen, driving from the page that it opens, and stopping that drive from the computer.
 - No errors in the page. Without a car it said that there is no video after 16 s.
 
 **With the real car and a real phone it was not tried yet.**
 
 ## Phone: read before relying on it
 
-- The phone needs the car's Wi-Fi to accept a **second device. This was never tested.** If the phone
+- **To practice with the simulated car**, put the computer and the phone on the same network. School networks often do not let devices
+  reach each other. Then turn on the hotspot of an Android phone and join it with the computer and with the other devices.
+- The first time, Windows may ask whether to let Python use the network. Allow it, for public networks too.
+- One device drives. The others see the drive, and can stop it.
+- With the real car, the phone needs the car's Wi-Fi to accept a **second device. This was never tested.** If the phone
   cannot join, or the video stops when it does, drive from the computer.
 - **Turn off the automatic lock of the phone.** A dark screen counts as a closed page, so the car stops. The page cannot keep the
   screen on by itself: browsers allow that only for secure addresses (https).
