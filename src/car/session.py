@@ -1,6 +1,8 @@
 """The live driving loop: newest frame -> decide -> command -> show and save."""
 from __future__ import annotations
 
+import ctypes
+import sys
 import time
 from collections.abc import Callable
 from typing import Protocol
@@ -37,9 +39,17 @@ class Window(Protocol):
         ...
 
 
+def end_short_waits_on_time() -> None:
+    """Windows ends a wait only every 15.6 ms, so looking for a key for 1 ms took that long too, with every
+    picture. Ask it for 1 ms steps, as games and video players do. It ends together with the program."""
+    if sys.platform == "win32":
+        ctypes.windll.winmm.timeBeginPeriod(1)
+
+
 class LiveWindow:
     def __init__(self, title: str) -> None:
         self._title = title
+        end_short_waits_on_time()
         cv2.namedWindow(title, cv2.WINDOW_AUTOSIZE)
 
     def show(self, image: np.ndarray) -> int:
@@ -65,7 +75,7 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
     driver = make_driver() if make_driver else None
     armed = lost = resume = False
     cuts: list[float] = []
-    came_s = seen_s = time.monotonic()  # the last picture, and the last good one
+    came_s = seen_s = time.perf_counter()  # the last picture, and the last good one
     wheel, speed = WHEEL_STRAIGHT, 0.0
     picture = np.zeros((720, 1280, 3), np.uint8)
 
@@ -80,7 +90,7 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
         try:
             time_s, frame = stream.read(LATE_S)
         except VideoLostError:
-            frame, now_s = None, time.monotonic()
+            frame, now_s = None, time.perf_counter()
             if now_s - came_s < video_timeout_s:
                 if driver is not None and armed:
                     wheel, speed = by_memory(now_s)
@@ -108,24 +118,25 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
                     cuts.append(gap_s)
                 armed = armed or (resume and gap_s < video_timeout_s + resume_s)
                 lost = resume = False
-            telemetry = Telemetry(mode="manual")
-            shown = frame
-            if driver is not None and broken:
-                wheel, speed = by_memory(time_s) if armed else (WHEEL_STRAIGHT, 0.0)
-                telemetry = Telemetry(mode="broken")
-            elif driver is not None:
-                wheel, speed = driver.decide(time_s, frame)
+            if driver is not None:
+                if not broken:
+                    wheel, speed = driver.decide(time_s, frame)
+                elif armed:
+                    wheel, speed = by_memory(time_s)
                 if not armed:
                     wheel, speed = WHEEL_STRAIGHT, 0.0
+            speed = link.limit_speed(speed)
+            link.send(wheel, speed)       # before the drawing: until then the car drives with the old command
+            latency_ms = (time.perf_counter() - time_s) * 1000
+            telemetry = Telemetry(mode="manual" if driver is None else "broken")
+            shown = frame
+            if driver is not None and not broken:
                 telemetry = describe(driver, frame, armed)
                 road = getattr(driver, "road", None)
                 shown = draw_road(frame, road, driver.view(frame)) if road is not None else frame
                 shown = draw_lane(shown, driver.estimate, driver.view(frame))
                 if driver.obstacles:
                     draw_obstacles(shown, driver.obstacles, telemetry.behavior)
-            speed = link.limit_speed(speed)
-            link.send(wheel, speed)
-            latency_ms = (time.monotonic() - time_s) * 1000
             picture = shown.copy()
             if driver is not None and not broken:
                 draw_from_above(picture, frame, driver, wheel)

@@ -147,7 +147,7 @@ class CarLink:
         wheel = min(100.0, max(0.0, wheel_pct))
         with self._lock:
             self._command = wheel, self.limit_speed(speed_pct)
-            self._command_s = time.monotonic()
+            self._command_s = time.perf_counter()
             self._transmit(*self._command)
 
     def watch(self, time_s: float, frame: np.ndarray) -> None:
@@ -183,7 +183,7 @@ class CarLink:
         while not self._closing.wait(1 / self._config.send_hz):
             with self._lock:
                 wheel, speed = self._command
-                if time.monotonic() - self._command_s > self._config.watchdog_s:
+                if time.perf_counter() - self._command_s > self._config.watchdog_s:
                     speed = 0.0
                 self._transmit(wheel, speed)
 

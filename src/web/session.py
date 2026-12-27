@@ -275,8 +275,8 @@ class CarSession:
                 self._phase, self._tool = "idle", ""
 
     def _wait_for_video(self, stream: CameraStream) -> bool:
-        end_s = time.monotonic() + FIRST_FRAME_S
-        while time.monotonic() < end_s and not self._leaving.is_set():
+        end_s = time.perf_counter() + FIRST_FRAME_S
+        while time.perf_counter() < end_s and not self._leaving.is_set():
             try:
                 stream.read(0.2)
                 return True

@@ -59,7 +59,7 @@ class VideoFeed:
     def next_jpeg(self, view: str, after: int, timeout_s: float) -> tuple[int, bytes] | None:
         """The newest picture later than number `after`, or None if none came in time."""
         with self._news:
-            self._asked_s[view] = time.monotonic()
+            self._asked_s[view] = time.perf_counter()
             self._news.notify_all()
             ready = self._news.wait_for(
                 lambda: self._closed or self._jpegs.get(view, (0,))[0] > after, timeout_s)
@@ -79,19 +79,19 @@ class VideoFeed:
                     return
                 number, snapshot, views = self._number, self._snapshot, self._waiting()
                 board = self.board
-            start_s = time.monotonic()
+            start_s = time.perf_counter()
             jpegs = {view: (number, to_jpeg(snapshot, view, board)) for view in views}
             with self._news:
                 if self._snapshot is not None:
                     self._jpegs.update(jpegs)
                 self._news.notify_all()
-            time.sleep(max(0.0, start_s + 1 / MAX_FPS - time.monotonic()))
+            time.sleep(max(0.0, start_s + 1 / MAX_FPS - time.perf_counter()))
 
     def _waiting(self) -> list[str]:
         """Views that somebody watches and that have a newer picture to encode."""
         if self._snapshot is None:
             return []
-        now = time.monotonic()
+        now = time.perf_counter()
         return [view for view, asked_s in self._asked_s.items() if now - asked_s < WATCHED_S
                 and self._jpegs.get(view, (0,))[0] < self._number]
 

@@ -93,8 +93,8 @@ START_TO_FULL = 16           # from motor_start_byte to full_speed_byte
 
 
 def hold(link: CarLink, wheel: float, speed: float, seconds: float) -> None:
-    end = time.monotonic() + seconds
-    while time.monotonic() < end:
+    end = time.perf_counter() + seconds
+    while time.perf_counter() < end:
         link.send(wheel, speed)
         time.sleep(0.05)
 
@@ -193,10 +193,10 @@ def ask_one_of(ask: Callable[[str], str], question: str, answers: tuple[str, ...
 
 def wait_for_new_picture(stream: CameraStream) -> float | None:
     """Seconds until a picture taken from now on arrives, or None if the video is gone."""
-    start_s = time.monotonic()
+    start_s = time.perf_counter()
     try:
         while True:
-            time_s, _ = stream.read(max(0.0, start_s + LOST_S - time.monotonic()))
+            time_s, _ = stream.read(max(0.0, start_s + LOST_S - time.perf_counter()))
             if time_s > start_s:
                 return time_s - start_s
     except VideoLostError:
@@ -223,10 +223,10 @@ def watch_motion(link: CarLink, stream: CameraStream, speed: float,
                  seconds: float) -> tuple[list[tuple[float, float]], float]:
     """Hold a speed. Returns (time, how much the picture changed) per frame, and the start time."""
     previous = small_floor(stream.read()[1])
-    start_s = time.monotonic()
+    start_s = time.perf_counter()
     link.send(WHEEL_STRAIGHT, speed)
     changes = []
-    while time.monotonic() < start_s + seconds:
+    while time.perf_counter() < start_s + seconds:
         time_s, frame = stream.read()
         link.send(WHEEL_STRAIGHT, speed)
         current = small_floor(frame)

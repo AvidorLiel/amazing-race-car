@@ -41,7 +41,7 @@ def summarize(times_s: list[float], start_s: float, end_s: float) -> Result:
 
 
 def watch(stream: CameraStream, link: CarLink, speed: float, seconds: float,
-          now: Callable[[], float] = time.monotonic) -> Result:
+          now: Callable[[], float] = time.perf_counter) -> Result:
     """Note when each picture arrives. Keeps sending the speed while the video is stuck."""
     times: list[float] = []
     start_s = current_s = now()
