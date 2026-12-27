@@ -47,6 +47,20 @@ OUR_DRIVES = {
     "drive_pink_table": [(12.0, -1.7), (16.6, -1.4), (20.7, -1.4), (24.4, -0.3)],
 }
 
+# The car had left the road, 27.12: a border lies between it and the dashes. The program took the
+# floor on its own side of that border for the road, drove along it, and did not find back.
+# The last number of each: which way the road goes on where it is nearest to the car, 90 is right.
+OUTSIDE = {
+    "drive_white_outside_bend": ([(25.5, -14.6), (30.1, -6.1), (32.3, -1.1), (30.0, 16.2)], 70),
+    "drive_white_outside_across": ([(22.9, -16.4), (23.6, -11.0), (23.5, -5.6), (22.4, -0.5),
+                                    (21.2, 4.8), (20.6, 10.9), (20.6, 15.9)], 100),
+    "drive_white_outside_after_backing": ([(22.5, -16.2), (24.1, -11.8), (26.2, -7.1),
+                                           (29.2, -1.6), (31.9, 4.8)], 65),
+    "drive_white_outside_along": ([(18.5, -14.0), (19.2, -10.3), (20.7, -5.4), (23.2, 0.0),
+                                   (26.0, 6.9), (29.0, 13.7), (32.3, 19.3)], 65),
+    "drive_white_outside_glare": ([(18.3, 9.8), (21.4, 5.3), (26.0, 1.4), (30.4, -2.1)], -50),
+}
+
 
 def read(name):
     return cv2.imread(str(ROOT / "tests" / "golden" / f"{name}.jpg"))
@@ -83,6 +97,53 @@ def test_road_in_our_own_drives(config, name):
     road = RoadSegmenter(config.camera, 12.0).segment(read(name), view)
     assert farthest_dash_cm(road, OUR_DRIVES[name]) < 1.2
     assert road.confidence > 0.7                     # the driver asks for 0.5
+
+
+def flat_road(config, name, known=None):
+    view = BirdsEyeView(config.camera, (config.camera.width_px, config.camera.height_px))
+    return RoadSegmenter(config.camera, 12.0).segment(read(name), view, known)
+
+
+def direction_deg(road):
+    """Which way the road goes where it is nearest to the car: 0 is straight ahead, 90 is right."""
+    nearest = int(np.linalg.norm(road.center, axis=1).argmin())
+    before, after = road.center[max(0, nearest - 2)], road.center[min(nearest + 2, len(road.center) - 1)]
+    return np.degrees(np.arctan2(after[1] - before[1], after[0] - before[0]))
+
+
+@pytest.mark.parametrize("name", OUTSIDE)
+def test_the_road_is_where_the_dashes_are_also_when_the_car_is_not_on_it(config, name):
+    dashes, turn_deg = OUTSIDE[name]
+    road = flat_road(config, name)
+    assert road.beside
+    assert farthest_dash_cm(road, dashes) < 1.5
+    assert road.confidence > 0.5
+    assert abs(direction_deg(road) - turn_deg) < 35 or name.endswith("across")
+
+
+@pytest.mark.parametrize("name", OUTSIDE)
+def test_the_road_that_is_remembered_tells_which_way_it_goes(config, name):
+    dashes = OUTSIDE[name][0][:3]                       # farther dashes can be too faint to join the row
+    there, back = np.array(dashes), np.array(dashes)[::-1]
+    for known in (there, back):
+        road = flat_road(config, name, known + [2.0, -1.5])        # we never know exactly where we are
+        assert road.beside and farthest_dash_cm(road, dashes) < 1.5
+        first, last = (np.linalg.norm(road.center - known[i], axis=1).argmin() for i in (0, -1))
+        assert first < last
+
+
+def test_between_two_roads_the_remembered_one_is_ours(config):
+    left = np.array([(20.3, -16.1), (24.2, -16.5), (30.7, -17.3)])
+    right = np.array([(23.7, 15.6), (27.4, 12.2), (32.3, 9.6)])
+    for ours, other in ((left, right), (right, left)):
+        road = flat_road(config, "drive_white_outside_two_roads", ours)
+        assert road.beside and farthest_dash_cm(road, ours) < 1.5
+        assert np.linalg.norm(road.center[:, None] - other[None], axis=2).min() > 5
+
+
+@pytest.mark.parametrize("name", OUR_DRIVES)
+def test_the_car_is_on_the_road_in_our_own_drives(config, name):
+    assert not flat_road(config, name).beside
 
 
 def test_when_one_border_is_not_enough_it_does_not_guess_the_wrong_side(other_camera):

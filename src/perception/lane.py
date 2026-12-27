@@ -236,8 +236,14 @@ def _angle(a: np.ndarray, b: np.ndarray) -> float:
 
 
 def _crosses(walls: np.ndarray, start: np.ndarray, end: np.ndarray) -> bool:
+    return _walls_between(walls, start, end) > 0
+
+
+def _walls_between(walls: np.ndarray, start: np.ndarray, end: np.ndarray) -> int:
+    """How many lines have to be crossed to get straight from one place to the other."""
     steps = max(2, round(float(np.linalg.norm(end - start)) * PX_PER_CM))
     points = start + np.linspace(0, 1, steps)[:, None] * (end - start)
     columns, rows = np.round(BirdsEyeView.to_pixels(points)).astype(int).T
     inside = (rows >= 0) & (rows < walls.shape[0]) & (columns >= 0) & (columns < walls.shape[1])
-    return bool(walls[rows[inside], columns[inside]].any())
+    on_wall = walls[rows[inside], columns[inside]] > 0
+    return int(np.count_nonzero(np.diff(on_wall, prepend=False) & on_wall))

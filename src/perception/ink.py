@@ -29,7 +29,8 @@ LOW_DARKNESS = 0.2             # for a pixel next to a sure one
 EDGE_PX = 3                    # how far from the sure pixel that may be
 MIN_CONTRAST = 18              # gray levels. Less than this is camera noise
 DARKEST_SHEET = 40             # on a darker one, darkness would be mostly noise
-NOT_GLARE = 0.75               # share of the picture that is at most as bright as the board
+NOT_GLARE = 0.6                # share of the picture that is at most as bright as the board, also when a
+                               # reflection covers a third of it
 GLARE = 1.3                    # brighter than that, times this, is cut off. Then the board beside a bright stripe
                                # is at most 0.23 dark: too little for a sure pixel at any distance
 
