@@ -12,8 +12,10 @@ from src.core.types import Pose
 from src.planning.speed_profile import load_race_config
 from src.sim.car import CarModel
 from src.sim.simulator import Simulator
+from src.sim.track import load_track
 from tests.conftest import ROOT
 from tests.test_race_driver import FakeSegmenter, picture, straight
+from tools.sim_race import our_car
 
 
 @pytest.fixture(scope="module")
@@ -46,9 +48,9 @@ def drive(sim, driver, frames, change=lambda frame: frame):
     return seen
 
 
-def make(kind, config, rules=None):
+def make(kind, config, rules=None, speed_pct=55):
     car = config.car
-    settings = with_speed(load_driver_config(ROOT / "configs" / "driver.yaml"), 55, car)
+    settings = with_speed(load_driver_config(ROOT / "configs" / "driver.yaml"), speed_pct, car)
     if kind is LaneDriver:
         return LaneDriver(settings, car, config.camera)
     race = () if kind is SafeLaneDriver else (load_race_config(ROOT / "configs" / "race.yaml"),)
@@ -73,6 +75,7 @@ def test_simulated_car_drives_backward(config):
         car.command(50, -40)
         car.step(0.01)
     assert car.pose.x < -5
+    assert car.speed_cm_s == pytest.approx(-config.car.backward_cm_s, abs=0.5)
 
 
 # Getting back on the road
@@ -87,7 +90,7 @@ def test_no_backing_up_while_all_is_well(config, track, rules, kind):
 def test_a_car_that_turns_too_wide_backs_up_and_goes_on(config, track, rules):
     config = car_that_turns(config, 26)
     plain = drive(Simulator(config, track), make(LaneDriver, config), 420)
-    safe = drive(Simulator(config, track), make(SafeRaceDriver, config, rules), 420)
+    safe = drive(Simulator(config, track), make(SafeRaceDriver, config, rules), 600)
     assert plain[-1][1] == "stop"
     assert any(mode == "reverse" for _, mode, _ in safe)
     assert safe[-1][2].progress_cm > plain[-1][2].progress_cm + 60
@@ -137,9 +140,46 @@ def test_a_wheel_over_the_line_is_no_reason_to_stop(config, track, rules, monkey
     turn, frame = np.radians(turn_deg), picture(config, track)
     driver = make(SafeRaceDriver, config, rules)
     driver.segmenter = FakeSegmenter(straight(30)[8:, :1] * [np.cos(turn), np.sin(turn)])
-    monkeypatch.setattr(driver, "is_outside", lambda: True)
+    monkeypatch.setattr(driver, "over_the_edge", lambda: 1.0)
     speeds = [driver.decide(k / 25, frame)[1] for k in range(1, 15)]
     assert (min(speeds) > 0) == goes_on
+
+
+def test_after_a_try_it_may_still_be_over_the_edge(config, track, rules, monkeypatch):
+    """It sees the road and still has to turn back to it. If it stopped again at once, it would never
+    get there. But when it gets worse, that is a new mistake."""
+    config = car_that_turns(config, 20)
+    frame, over_cm = picture(config, track), 1.0
+    driver = make(SafeRaceDriver, config, rules)
+    turn = np.radians(50)
+    driver.segmenter = FakeSegmenter(straight(30)[8:, :1] * [np.cos(turn), np.sin(turn)])
+    monkeypatch.setattr(driver, "over_the_edge", lambda: over_cm)
+    modes = []
+    for k in range(1, 400):
+        driver.decide(k / 25, frame)
+        modes.append(driver.mode)
+        if modes[-2:] == ["settle", "road"]:
+            break
+    assert modes[-2:] == ["settle", "road"]
+    later = [driver.decide((k + n) / 25, frame)[1] for n in range(1, 15)]
+    assert min(later) > 0
+    over_cm = 2.0
+    for n in range(15, 25):
+        driver.decide((k + n) / 25, frame)
+    assert driver.mode in ("brake", "lost")
+
+
+@pytest.mark.parametrize("backward_cm_s", [5, 10])
+def test_it_gets_back_however_slowly_it_backs_up(config, rules, backward_cm_s):
+    """In our recordings the car backed up at 4 to 16 cm/s, every time different. The driver thinks 10.
+    When it believed its own guess, it stopped again and again at the same place and gave up."""
+    config = our_car(replace(config, camera=car_that_turns(config, 20).camera))
+    sim = Simulator(replace(config, car=replace(config.car, backward_cm_s=backward_cm_s)),
+                    load_track(ROOT / "tracks" / "pink_2.yaml").reversed())
+    seen = drive(sim, make(SafeRaceDriver, config, rules, speed_pct=40), 400)
+    modes = [mode for _, mode, _ in seen]
+    assert "reverse" in modes
+    assert "lost" not in modes
 
 
 def test_it_stands_still_before_changing_direction(config, track, rules):

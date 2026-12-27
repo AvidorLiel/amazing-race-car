@@ -13,6 +13,7 @@ car:
   max_steer_right_deg: 21.8    # [ASSUMED] circle of 20 cm
   steer_trim_deg: 0.0          # [GUESS] measure drift with the wheel straight
   max_speed_cm_s: 47.0         # [estimated] slowest mode; the fastest reaches about 83
+  backward_cm_s: 10.0          # [measured] never faster backward: 4 to 16 at 35% in our recorded drives, mostly 9
   min_moving_speed_pct: 10.0   # [GUESS]
   speed_time_constant_s: 0.25  # [GUESS] how quickly it speeds up and slows down
   steer_time_constant_s: 0.06  # [GUESS]

@@ -34,6 +34,7 @@ BEHIND_CM, MIN_AHEAD_CM = 3, 5         # which known road to compare a new one t
 KEEP_ROAD_CM = 30.0                  # known road to remember behind the car
 MAX_BACK_TO_NOSE_CM = 8.0           # a road that starts farther ahead says little about here
 STILL_CM_S = 2.0
+WORSE_CM = 0.7                      # after a try: this much further over the edge is a new mistake
 EASY_WHEEL = (12.0, 88.0)           # a goal that needs more than this is too hard to reach
 
 
@@ -73,11 +74,12 @@ class Recovery:
         self._phase = "drive"
         self._since_s = 0.0        # when this phase started
         self._fine_s = 0.0         # the last moment with nothing wrong
-        self._last_s = 0.0
+        self._last_place = np.zeros(2)
         self._backed_cm = self._forward_cm = 0.0
         self._behind_cm = 0.0      # how far back we are from the farthest place we reached
         self._tries = 0
         self._moved = False
+        self._allowed_cm = 0.0     # after a try the car may still be this far over the edge
         self._trail: list[np.ndarray] = []  # where the car drove, newest last
 
     # Seeing: do not jump to the lane next to ours
@@ -148,8 +150,9 @@ class Recovery:
 
     def _steer(self, time_s: float) -> tuple[float, float]:
         wheel, speed = super()._steer(time_s)
-        moved_cm = self._motion.speed_cm_s * max(0.0, time_s - self._last_s)
-        self._last_s = time_s
+        pose = self._motion.pose
+        moved_cm = float((pose.position() - self._last_place) @ pose.forward())
+        self._last_place = pose.position()
         if self._phase == "drive":
             return self._drive(time_s, wheel, speed, moved_cm)
         if self._phase == "gave up":
@@ -160,14 +163,12 @@ class Recovery:
         if self._phase == "brake" and waited:
             # Only once at the same place, or it would stop here again and again.
             if self._tries == 1 and self._can_go_on(time_s, wheel):
-                self._enter("drive", time_s)
-                self._fine_s = time_s
+                self._go_on(time_s)
                 return wheel, min(speed, self._rules.reverse_pct)
             self._enter("reverse", time_s)
         elif self._phase == "settle" and waited:
-            self._enter("drive", time_s)
-            self._fine_s = time_s
-            return wheel, speed
+            self._go_on(time_s)
+            return wheel, min(speed, self._rules.reverse_pct)
         elif self._phase == "reverse":
             self._backed_cm -= moved_cm
             self._behind_cm -= moved_cm
@@ -189,8 +190,10 @@ class Recovery:
         self._behind_cm = max(0.0, self._behind_cm - moved_cm)
         if self._forward_cm > self._rules.fresh_start_cm:
             self._tries = 0
+        over_cm = self.over_the_edge()
+        self._allowed_cm = min(self._allowed_cm, over_cm + WORSE_CM)
         if not self._moved or (self.goal is not None and
-                               (not self.is_outside() or self._is_aligned(time_s, wheel))):
+                               (over_cm <= self._allowed_cm or self._is_aligned(time_s, wheel))):
             self._fine_s = time_s
         if time_s - self._fine_s < self._rules.lost_s:
             if self._tries:  # careful until the bad place is behind us
@@ -209,21 +212,30 @@ class Recovery:
     def _enter(self, phase: str, time_s: float) -> None:
         self._phase, self._since_s = phase, time_s
 
+    def _go_on(self, time_s: float) -> None:
+        """Drive again. Still being over the edge is no new mistake, as long as it does not get worse."""
+        self._enter("drive", time_s)
+        self._fine_s = time_s
+        self._allowed_cm = self.over_the_edge() + WORSE_CM
+
     def is_outside(self) -> bool:
-        """Is a front corner or the back of the car over the edge of the road?
+        return self.over_the_edge() > 0
+
+    def over_the_edge(self) -> float:
+        """How far a front corner or the back of the car is over the edge of the road, in cm.
 
         The road beside the car is out of view, so this is by memory. But the memory depends on a
         guess of how the car moved, so what the camera sees right in front of the car wins.
         """
         if len(self._path) < 2 or self._sees_itself_inside():
-            return False
+            return 0.0
         car, road = self._car, _densify(self._path)
         nose = car.wheelbase_cm + (car.length_cm - car.wheelbase_cm) / 2
         half = car.width_cm / 2
         corners = self._motion.pose.to_world(np.array([[nose, -half], [nose, half], [0, 0]]))
         distance = np.linalg.norm(corners[:, None] - road[None], axis=2)
-        too_far = distance.min(1) > self._config.lane_width_cm / 2
-        return bool((_is_beside(distance) & too_far).any())
+        over_cm = distance.min(1) - self._config.lane_width_cm / 2
+        return float(max(0.0, over_cm[_is_beside(distance)].max(initial=0.0)))
 
     def _sees_itself_inside(self) -> bool:
         """Does the road seen in this picture, drawn straight back, lead to the nose of the car?"""

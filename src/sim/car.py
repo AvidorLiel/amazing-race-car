@@ -41,9 +41,10 @@ class CarModel:
         while self._pending and self._pending[0][0] <= self.time_s + TIME_EPS:
             self._last_command_s, self._wheel_pct, self._speed_pct = self._pending.popleft()
         timed_out = self.time_s - self._last_command_s > self._config.watchdog_s + TIME_EPS
-        target_speed = 0.0 if timed_out else math.copysign(
-            self.target_speed(abs(self._speed_pct)), self._speed_pct)
         c = self._config
+        target_speed = 0.0 if timed_out else self.target_speed(abs(self._speed_pct))
+        if self._speed_pct < 0:
+            target_speed = -min(target_speed, c.backward_cm_s)
         share = (self._wheel_pct - WHEEL_STRAIGHT) / WHEEL_STRAIGHT
         limit = c.max_steer_right_deg if share > 0 else c.max_steer_left_deg
         target_steer = math.radians(share * limit + c.steer_trim_deg)

@@ -17,6 +17,7 @@ class CarConfig:
     max_steer_right_deg: float
     steer_trim_deg: float
     max_speed_cm_s: float
+    backward_cm_s: float
     min_moving_speed_pct: float
     speed_time_constant_s: float
     steer_time_constant_s: float
@@ -24,7 +25,7 @@ class CarConfig:
     watchdog_s: float
 
     def __post_init__(self) -> None:
-        for name in ("length_cm", "width_cm", "wheelbase_cm", "max_speed_cm_s",
+        for name in ("length_cm", "width_cm", "wheelbase_cm", "max_speed_cm_s", "backward_cm_s",
                      "speed_time_constant_s", "steer_time_constant_s", "watchdog_s"):
             if getattr(self, name) <= 0:
                 raise ValueError(f"car.{name} must be positive")

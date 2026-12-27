@@ -4,6 +4,9 @@ The same command drives a car almost twice as fast with a full battery as with a
 not know it turns too late. The lines on the sheet do not move, so they tell: the lines of this picture, moved
 by what the car drove, must lie on the lines of the picture before. We try every distance that is possible and
 keep the one that fits best. Then we compare the last lap with the driver's own guess of its motion.
+
+Backward it is not worth learning a speed: the car backs up for about a second, and every time at another
+speed. So there we only correct where it is, after every picture.
 """
 from __future__ import annotations
 
@@ -20,6 +23,7 @@ SHRINK = 2                                 # half the resolution is exact enough
 POINTS = 150                               # of the lines are compared
 MIN_POINTS = 60
 DRIVEN_CM = np.arange(-1.0, 7.6, 0.5)      # what a car can drive between two pictures
+MOST_BACK_CM_S = 20.0                      # our car never backed up faster than this
 TURNED = np.radians([-6, -3, 0, 3, 6])     # more or less than the driver thinks
 FINER = ((0.2, 1.0), (0.1, 0.4))           # then smaller steps around the best one: cm, degrees
 FAR_OFF_CM = 0.8                           # a point further than this from every line is just wrong
@@ -28,6 +32,7 @@ CLEARLY_CM = 0.06                          # an answer must fit that much better
 OTHER_ANSWER_CM = 1.2                      # any other one further than this from it
 SURPRISE = 0.01                            # dashes look alike, so prefer a little what is expected
 MAX_WAIT_S = 0.2                           # between two pictures
+TOO_SHORT_CM = 0.05                        # the car stands, or almost
 STANDS_CM = 0.25                           # less than this is a car that did not start yet
 LAST_CM = 300.0                            # of driving are compared, about a lap
 FIRST_CM = 15.0                            # that many are taken as if the settings were right
@@ -47,25 +52,36 @@ class Speedometer:
         """The same, to use: 1 unless the difference is clear."""
         return self.measured if abs(self.measured - 1) > SETTINGS_ARE_FINE else 1.0
 
-    def see(self, time_s: float, lines: np.ndarray, floor: np.ndarray, pose: Pose) -> bool:
+    def see(self, time_s: float, lines: np.ndarray, floor: np.ndarray, pose: Pose) -> Pose:
         """lines: where ink was seen on the floor. floor: which part of it the camera shows.
-        pose: where the driver thinks it is. Returns whether the answer changed."""
+        pose: where the driver thinks it is. Returns where it is."""
         before, before_pose, wait_s = self._before, self._pose, time_s - self._time_s
         lines, floor = lines[::SHRINK, ::SHRINK] > 0, floor[::SHRINK, ::SHRINK]
         self._before, self._pose, self._time_s = distances(lines, floor), pose, time_s
         guess_cm = float((pose.position() - before_pose.position()) @ before_pose.forward())
-        if before is None or wait_s > MAX_WAIT_S or guess_cm <= 0:
-            return False
+        if before is None or wait_s > MAX_WAIT_S or abs(guess_cm) < TOO_SHORT_CM:
+            return pose
         turned = math.remainder(pose.heading - before_pose.heading, 2 * math.pi)
-        seen_cm = motion_between(before, lines & floor, guess_cm, turned)
+        possible = DRIVEN_CM if guess_cm > 0 else -np.arange(-0.5, MOST_BACK_CM_S * wait_s + 0.5, 0.25)
+        seen_cm = motion_between(before, lines & floor, guess_cm, turned, possible)
+        if guess_cm < 0:
+            if seen_cm is not None:
+                self._pose = _along(before_pose, seen_cm, turned * seen_cm / guess_cm)
+            return self._pose
         if seen_cm is None or seen_cm < STANDS_CM:
-            return False
+            return pose
         self._driven.append((guess_cm / self.share, seen_cm))
         while sum(settings for settings, _ in self._driven) > LAST_CM:
             self._driven.popleft()
         by_settings, seen = np.sum(self._driven, axis=0) + FIRST_CM
         self.measured = min(LIMITS[1], max(LIMITS[0], float(seen / by_settings)))
-        return True
+        return pose
+
+
+def _along(start: Pose, driven_cm: float, turned: float) -> Pose:
+    middle = start.heading + turned / 2
+    return Pose(start.x + driven_cm * math.cos(middle), start.y + driven_cm * math.sin(middle),
+                start.heading + turned)
 
 
 def distances(lines: np.ndarray, floor: np.ndarray) -> np.ndarray:
@@ -76,12 +92,12 @@ def distances(lines: np.ndarray, floor: np.ndarray) -> np.ndarray:
     return away
 
 
-def motion_between(before: np.ndarray, lines: np.ndarray, guess_cm: float,
-                   turned: float) -> float | None:
+def motion_between(before: np.ndarray, lines: np.ndarray, guess_cm: float, turned: float,
+                   possible: np.ndarray = DRIVEN_CM) -> float | None:
     """How many cm the car drove between two pictures. None if nothing fits.
 
     before: distances() of the picture before. lines: the ones of this picture.
-    guess_cm, turned: what the driver thinks. The turn is in radians.
+    guess_cm, turned: what the driver thinks. The turn is in radians. possible: the cm to try.
     """
     rows, columns = np.nonzero(lines)
     if len(rows) < MIN_POINTS:
@@ -104,11 +120,11 @@ def motion_between(before: np.ndarray, lines: np.ndarray, guess_cm: float,
         return np.where(known.sum(1) > len(pick) / 2, mean, FAR_OFF_CM) \
             + SURPRISE * np.abs(driven - guess_cm)
 
-    driven, turn = _every_pair(DRIVEN_CM, turned + TURNED)
+    driven, turn = _every_pair(possible, turned + TURNED)
     fits = misfit(driven, turn)
     best = fits.argmin()
     others = fits[np.abs(driven - driven[best]) > OTHER_ANSWER_CM]
-    if others.min() < fits[best] + CLEARLY_CM:
+    if others.min(initial=math.inf) < fits[best] + CLEARLY_CM:
         return None                # only lines along the road are in view: they look the same everywhere
     for step_cm, step_deg in FINER:
         steps = np.arange(-2, 3)

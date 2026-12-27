@@ -75,6 +75,21 @@ def test_it_finds_the_real_speed_also_when_pictures_come_unevenly(board, real_sh
     assert race(board, real_share).measured == pytest.approx(real_share, rel=0.1)
 
 
+@pytest.mark.parametrize("real_cm, turn_deg", [(-0.3, 0.0), (-0.3, -1.0), (-1.0, -1.0)])
+def test_backward_the_pictures_correct_the_place(board, real_cm, turn_deg):
+    """Every time our car backs up it has another speed, so what the driver thinks can be far off."""
+    def error_cm(meter, thought_cm=-0.6, pictures=20):
+        real = place = board.pose(240)
+        for k in range(1, pictures):
+            real = drive(real, real_cm, turn_deg)
+            place = drive(place, thought_cm, turn_deg * thought_cm / real_cm)
+            if meter:
+                place = meter.see(k * PICTURE_S, board.lines(real), board.floor, place)
+        return math.dist(place.position(), real.position())
+
+    assert error_cm(Speedometer()) < 0.5 * error_cm(None)
+
+
 def test_lines_that_only_go_along_the_road_give_no_answer(board):
     """Two straight borders look the same everywhere. A wrong answer is worse than none."""
     borders = np.zeros_like(board.floor)
