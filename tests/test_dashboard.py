@@ -705,8 +705,11 @@ def test_saved_drives_can_be_watched_but_not_while_driving(desk):
 
 
 def test_the_races_of_the_project_are_in_the_list(desk):
-    names = [run["name"] for run in json.loads(desk.request("GET", "/runs?token=good-token")[1])]
-    assert "real-car-1" in names
+    races = {run["name"]: run for run in json.loads(desk.request("GET", "/runs?token=good-token")[1])}
+    assert "real-car-1" in races
+    original = "raw-floor-only.mp4"
+    assert races["real-car-5"]["files"][original] > 0
+    assert desk.request("GET", f"/runs/real-car-5/{original}?token=good-token")[0] == 200
     link = "/picture?token=good-token&run=real-car-1&file=overlay-floor-only.mp4&at=20"
     assert desk.request("GET", link)[0] == 200
 

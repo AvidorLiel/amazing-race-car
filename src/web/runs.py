@@ -7,7 +7,7 @@ from pathlib import Path
 import cv2
 
 FLOOR_ONLY = "overlay-floor-only.mp4"  # the part of a race without people, for the repository
-FILES = ("raw.mp4", "overlay.mp4", FLOOR_ONLY, "commands.csv", "telemetry.csv")
+FILES = ("raw.mp4", "raw-floor-only.mp4", "overlay.mp4", FLOOR_ONLY, "commands.csv", "telemetry.csv")
 NAME = re.compile(r"[A-Za-z0-9_-]+")
 MOST = 30
 

@@ -98,7 +98,7 @@ def test_a_race_without_tables_is_listed_with_the_length_of_its_video(tmp_path):
 
 def test_every_race_of_the_project_has_a_title_on_the_page():
     races = list_runs(ROOT / RACES)
-    assert {"real-car-1", "real-car-2", "real-car-3", "real-car-4"} <= {r["name"] for r in races}
+    assert {f"real-car-{number}" for number in range(1, 6)} <= {r["name"] for r in races}
     for race in races:
         shown = re.search(f'"{race["name"]}": \\[(\\d+), "[^"]*[א-ת]', PAGE)
         assert shown, race["name"]

@@ -78,7 +78,7 @@
 | סימון על וידאו אמיתי: אמצע בצהוב, Wheel, Speed | `python -m tools.overlay video.mp4` | מוכן |
 | כיוונון ו-benchmark, סימולטור ווידאו אמיתי | `docs/benchmark/race.md` | מוכן |
 | אסטרטגיית בדיקות | `docs/testing.md` | מוכן |
-| מירוצים מוקלטים: מקור, סימון, CSV | סימולטור: `docs/races/simulation`, ועם הרכב שלנו `docs/races/simulation-our-car`. רכב: `docs/races/real-car-1` עד `real-car-4`, `runs/` | ארבע נסיעות מתועדות, עם CSV וסרטון של הרצפה בלבד. **חסר:** הסרטון המקורי של כל נסיעה (`raw.mp4`), בלי פנים של אנשים. הסרטונים המלאים צריכים לעלות לכונן |
+| מירוצים מוקלטים: מקור, סימון, CSV | סימולטור: `docs/races/simulation`, ועם הרכב שלנו `docs/races/simulation-our-car`. רכב: `docs/races/real-car-1` עד `real-car-5`, `runs/` | חמש נסיעות מתועדות, עם CSV וסרטון של הרצפה בלבד. בנסיעה 5 יש גם הסרטון המקורי. **חסר:** הסרטון המקורי של נסיעות 1 עד 4 (`raw.mp4`), בלי פנים של אנשים. הסרטונים המלאים צריכים לעלות לכונן |
 | אפליקציה לטלפון | `python -m tools.dashboard --phone`, `docs/dashboard.md` | מוכן. נבדק בדפדפן עם רכב מדומה, לא בטלפון ורכב אמיתיים |
 | הדגמה מצולמת בכיתה | `docs/demo.md` | **חסר** |
 | סיכום | `docs/conclusion.md` | מוכן, לעדכן אחרי עוד נסיעות |
