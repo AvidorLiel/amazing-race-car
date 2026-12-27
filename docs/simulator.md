@@ -17,6 +17,7 @@ If pip reports an SSL certificate error, add `--use-feature=truststore`.
 | `-m tools.sim_race --speed 80` | One minute of racing: prints laps and lane exits, saves videos and CSV in `runs/` |
 | `-m tools.sim_race --our-car --track white_1 --speed 40` | The same with the camera, turning circles and delay of our real car. Boards: `white_1`, `pink_2`, `pink_1` |
 | `-m tools.sim_race --pencil 1 --cuts 1` | With a pencil sketch on the sheet, and with short cuts in the video |
+| `-m tools.sim_race --our-car --track pink_2 --speed 40 --late 1 --full-speed 95` | Our car, with pictures that come late as in our recorded race, and a battery that is fuller than the driver believes |
 | `-m tools.race_benchmark` | Laps and lane exits of the drivers on several sheets |
 | `-m tools.overlay video.mp4` | Draw the road, yellow middle, wheel % and speed % on a real video, with CSV |
 | `-m tools.benchmark` | Laps, collisions and lane exits on the 10 scenarios (several minutes) |

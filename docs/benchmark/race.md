@@ -138,28 +138,39 @@ A cut in the middle of a U-turn still hurts: the car drives on by memory, and th
 because at this speed the camera already sees far enough. Its use is during cuts: with the same cuts it was mostly as
 good or a little better than without it (26 December).
 
-**Speed measured from the dashes.** The settings say 47 cm/s. A simulated car of 35, 60 and 75 cm/s was measured as
-0.74, 1.28 and 1.60 of that (true: 0.74, 1.28, 1.60).
+**The car measures its own speed.** The settings say 47 cm/s. A simulated car of 35, 60 and 75 cm/s was measured as
+0.76, 1.25 and 1.57 of that after 20 s (true: 0.74, 1.28, 1.60). With our own car and late pictures: 0.58 to 0.62 (true 0.53), 0.87
+(true 0.82) and 1.16 to 1.17 (true 1.12). A little too high is the safe side. On the recordings of our four drives it says
+34, 32, 18 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 33, 19 and 18.
 
 ## Our own car
 
 The recorded race of 27 December ([race 1](../races/real-car-1)): white board, 40%, 5 laps in the first minute, laps of 10.0
-to 12.7 s.
+to 12.7 s, 11.2 s on average.
 
 The simulator with everything that we measured on that car ([how](../real-car.md)): camera, turning circles, delay, 18 pictures
 a second. 60 s from standing still, clockwise. Repeat it: `python -m tools.sim_race --our-car --track white_1 --speed 40`.
 
 | Board | Speed limit | Laps in 60 s | Typical lap | Lane exits | Backed up |
 | --- | --- | --- | --- | --- | --- |
-| `white_1`, our white board | 40% | 4.83 | 12.4 s | 0 | 0 |
-| `white_1` | 50% | 5.37 | 11.0 s | 0 | 0 |
-| `pink_2`, our pink board | 40% | 6.06 | 9.8 s | 0 | 0 |
-| `pink_2` | 50% | 6.70 | 8.8 s | 0 | 0 |
-| `pink_1`, two tight U-turns | 40% | 1.37, reversed 1.59 | 27 to 28 s | 12, reversed 11 | 9, reversed 10 |
+| `white_1`, our white board | 40% | 5.37 | 11.1 s | 0 | 0 |
+| `white_1` | 50% | 5.78 | 10.1 s | 0 | 0 |
+| `pink_2`, our pink board | 40% | 6.96 | 8.5 s | 0 | 0 |
+| `pink_2` | 50% | 7.35 | 8.0 s | 0 | 0 |
+| `pink_1`, two tight U-turns | 40% | 2.09, reversed 2.47 | 24 to 28 s | 13, reversed 14 | 11, reversed 9 |
 
-The car turns more sharply to the right, so it drives clockwise. On `pink_2` the other way around it made 2.7 laps a
-minute and left the lane 8 times in 25 s. A full battery makes the car faster than the speed limit says: with 95 cm/s at 100%
-instead of 70 it left the lane once on `pink_2` at 40%.
+The same with `--late 1`, pictures that come late as in race 1:
+
+| Board | Speed limit | Laps in 60 s | Typical lap | Lane exits | Backed up |
+| --- | --- | --- | --- | --- | --- |
+| `white_1` | 40% | 5.16 | 11.5 s | 0 | 0 |
+| `white_1` | 50% | 5.71 | 10.2 s | 0 | 0 |
+| `pink_2` | 30% | 5.95 | 10.1 s | 0 | 0 |
+| `pink_2` | 40% | 6.73 | 8.9 s | 0 | 0 |
+| `pink_2` | 50% | 7.12 | 8.3 s | 0 | 0 |
+
+The car turns more sharply to the right, so it drives clockwise. On `pink_2` the other way around it made only 2.0 laps a
+minute, and left the lane 31 times in 8 races of 25 s (with late pictures).
 
 ## Why the car corrected itself for no reason
 
@@ -171,13 +182,13 @@ wrong, so the car believed that it had left the road.
 
 | Drive | Board | Stops in the real drive | Places where today's driver would stop |
 | --- | --- | --- | --- |
-| race 1 | white | 9 | 3, all after the car had left the road at the end |
-| A | white | 9 | 2 |
-| C | white | 18 | 1 |
-| B | pink | 42, and twice `lost` | 5 |
+| race 1 | white | 9 | 3, two of them after the car had left the road at the end |
+| A | white | 9 | 1 |
+| C | white | 18 | 0 |
+| B | pink | 42, and twice `lost` | 6 |
 
-We looked at these 11 places. In 7 the car really was outside the road. In 3 the old driver had just backed up, and in 1 the
-video had jumped. The pictures stay the same whatever the driver decides, so this shows what it sees, not where it would go.
+We looked at these 10 places. In 7 the car really was outside the road. In the other 3 it was close to a border at the start of a
+bend. The pictures stay the same whatever the driver decides, so this shows what it sees, not where it would go.
 
 **What it sees.** On 3,469 of the 15,798 pictures of these drives, spread over all of them, before and after:
 
@@ -188,9 +199,43 @@ video had jumped. The pictures stay the same whatever the driver decides, so thi
 
 **In the simulator, with the measured camera and car**, 40%, 25 s:
 
-| Board | Before: laps a minute | Exits | Stops | Now: laps a minute | Exits | Stops |
+| Board | Before: laps a minute | Exits | Stops | After: laps a minute | Exits | Stops |
 | --- | --- | --- | --- | --- | --- | --- |
 | `white_1` | 4.4 | 1 | 2 | 4.6 to 4.8 | 0 | 0 |
 | `pink_2` | 1.6 | 1 | 7 | 6.0 | 0 | 0 |
+
+## Late pictures, and a battery that is full or tired
+
+On the pink board the same program sometimes worked and sometimes did not. The recordings showed two things that the
+simulator did not have:
+
+1. **The speed changes.** The same command, 40%, drove the car at 34, 33, 19 and 18 cm/s in four recorded drives, probably
+   because of the battery. The settings said 28. The program did measure its speed, but only from dashes and only when the
+   pictures came evenly. In race 1 its first correction came after 21 s.
+2. **Pictures come late.** In race 1 the Wi-Fi held pictures up more than 100 times while the car drove, for over 0.12 s. The first
+   picture after such a gap is an old one. Usually it showed only 1.4 cm of driving in 0.14 s, and the next picture, 0.03 s
+   later, showed 2.8 cm more. In the simulator, this made the car believe that it was in another place, so it stopped and
+   backed up.
+
+Now the simulator has both: `--late` holds the pictures up at the same moments as in race 1, and `--full-speed` sets what the
+car really drives at 100%. Each line is 8 races of 25 s with our own car, each with another piece of race 1, 40%, clockwise. 38
+cm/s is a little more than in our fastest drive:
+
+| Board | It really drives | Before: laps a minute | Exits | Backed up | Now: laps a minute | Exits | Backed up |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `pink_2` | 18 cm/s | 4.2 | 0 | 0 | 4.3 | 0 | 0 |
+| `pink_2` | 28 cm/s | 6.0 | 1 (in 1 race) | 0 | 5.9 | 0 | 0 |
+| `pink_2` | 38 cm/s | 3.7 | 50 (in 8 races) | 43 | 7.1 | 0 | 0 |
+| `white_1` | 18 cm/s | 3.2 | 0 | 0 | 3.2 | 0 | 0 |
+| `white_1` | 28 cm/s | 4.8 | 0 | 0 | 4.6 | 0 | 0 |
+| `white_1` | 38 cm/s | 5.7 | 6 (in 3 races) | 5 | 5.3 | 0 | 0 |
+
+What we changed ([how it works](../control-loop.md)):
+
+- After a gap the program takes the newest picture, and not the first one.
+- The driver follows its own motion in small steps. Before, after a gap, the newest command counted for the whole gap.
+- The speed is measured from all the lines in the picture.
+
+Repeat one race: `python -m tools.sim_race --our-car --track pink_2 --speed 40 --late 1 --full-speed 95`.
 
 **On the real car the new version was not driven yet.** That is the next thing to do.

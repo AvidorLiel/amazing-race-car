@@ -6,7 +6,7 @@ Each level catches what the one before it cannot. A change goes on the car only 
 | --- | --- | --- |
 | 1. Unit | Does each part do its job? | `python -m pytest`: geometry, road finder, speed plan, packets, page |
 | 2. Real pictures | Does it see the real track? | `test_golden_frames`: 16 real pictures with the dashes marked by hand, 7 of them from our own drives, and one where it must not guess |
-| 3. Simulator | Does the car stay in the lane? | `test_five_laps`, `test_race_driver`: whole laps, both directions, other sheets, bad dashes, late commands, and our own measured car on both of our boards |
+| 3. Simulator | Does the car stay in the lane? | `test_five_laps`, `test_race_driver`: whole laps, both directions, other sheets, bad dashes, late commands, and our own measured car on both of our boards. `test_late_video`: pictures that come late, as in our recorded race |
 | 4. Simulated car | Does the whole program work live? | `python -m tools.car drive --race --speed 80 --fake` |
 | 5. Wheels in the air | Are steering, motor and stops right? | `python -m tools.car check` |
 | 6. Track | Does it drive a lap? | slow first, then faster, the table below |
@@ -30,7 +30,7 @@ Two recorded races, 60 s each, with `raw.mp4`, `overlay.mp4`, `commands.csv` (on
 | Race | Car | Track | Speed limit | Laps in 60 s | Lane exits |
 | --- | --- | --- | --- | --- | --- |
 | [simulation](races/simulation) | ideal, turns in 20 cm | `pink_1` | 80% | 6.16 | 0 |
-| [simulation-our-car](races/simulation-our-car) | ours, as measured | `white_1` | 40% | 4.83 | 0 |
+| [simulation-our-car](races/simulation-our-car) | ours, as measured, with late pictures | `white_1` | 40% | 5.16 | 0 |
 
 All the results: [benchmark/race.md](benchmark/race.md).
 

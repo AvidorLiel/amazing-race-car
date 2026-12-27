@@ -24,7 +24,8 @@ and followed the road next to it. This is one race, on one board: more races are
 3. **The car matters as much as the code.** A car that turns in a 31 cm circle cannot pass the tight U-turns
    of `pink_1`, however good the program is.
 4. **Delay is the enemy of speed.** The car acts on old pictures. Knowing the delay is worth more than a stronger
-   motor.
+   motor. And a delay that changes is worse than a long one: after a gap in the video the first picture is an old one, and a
+   program that takes it for new believes that it left the road.
 5. **A recording is a measurement.** From the videos of our own drives we measured the camera angle, the turning circle
    to each side and the delay. All three guesses had been wrong. We should have recorded and looked earlier.
 

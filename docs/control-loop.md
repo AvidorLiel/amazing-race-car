@@ -44,8 +44,17 @@ at each centimeter. When the last stretch bends like one from a full turn (360 d
 then on, the road after the end of the picture is what was there one lap ago. It is matched again with every
 picture, and forgotten if it stops fitting.
 
-**Its own speed** (`src/perception/speedometer.py`). Between two pictures a dash comes nearer by as much as the car
-drove. This corrects `max_speed_cm_s`, so a car that is faster than its settings still brakes in time.
+**Its own speed** (`src/perception/speedometer.py`). The same command drives the car almost twice as fast on one drive as
+on another, probably because of the battery. The lines on the sheet do not move, so they tell the speed: the lines of
+this picture, moved by what the car drove, must lie on the lines of the picture before. The program tries every possible
+distance and keeps the one that fits best. When only straight borders are in view, every distance fits, and then it keeps
+its last answer. This corrects `max_speed_cm_s`, so a car that is faster than its settings still brakes in time.
+
+**Late pictures.** The Wi-Fi holds pictures up, and then delivers them all together, the oldest first. The program knows only
+when a picture came, not when it was taken. So the first one after a gap shows the car where it was 0.1 s ago, and a driver
+that takes it for a new one believes that it left the road. After a gap of over 0.1 s the program waits 0.02 s more and
+takes the newest picture (`src/car/camera_stream.py`). And the driver follows its own motion in steps of 0.01 s, so that
+each command counts from its own moment, also when no picture came for a while.
 
 **4. The line.** A car cannot turn as sharply as it likes. So from where it is, we try nine wheel positions,
 then nine more from each of those, and so on, and keep the best 300 each time. A line is bad if a corner of the

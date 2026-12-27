@@ -68,7 +68,7 @@ The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 | Road found in real pictures | **90% to 99%** in 5 videos of the course, 5,268 pictures | real videos |
 | Sure enough of the road to drive by it | **96% to 99%** in 4 drives of our own car, 3,469 pictures | real videos |
 | **Our own car**, white board, 40% speed | **5 laps in the first minute**, 9 in a row, best lap 10.0 s | [recorded race](docs/races/real-car-1) |
-| Our own car as we measured it, 40% speed | white board **4.8**, pink board **6.1** laps in one minute, no lane exit | simulator |
+| Our own car as we measured it, 40% speed, with pictures that come late as in the real race | white board **5.2**, pink board **6.7** laps in one minute, no lane exit | simulator |
 
 ![Our own car driving by itself](docs/media/real-car-race.jpg)
 

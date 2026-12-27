@@ -46,7 +46,8 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | FR-13 | Notice leaving the road, back up and go on | S | `test_recovery` |
 | FR-14 | Drive by hand | S | `test_dashboard`, `test_car` |
 | FR-16 | Learn the track in the first lap, and use it in the next ones | S | `test_lap_memory` |
-| FR-17 | Measure its own speed from the dashes | S | `test_lap_memory` |
+| FR-17 | Measure its own speed from the pictures, because it changes with the battery | S | `test_speedometer`, `test_lap_memory` |
+| FR-18 | Drive on when the pictures come late and unevenly | S | `test_late_video`, `test_car` |
 | FR-15 | A guided check of steering, motor, delay and Wi-Fi of the real car | S | `test_car`, `test_video_check` |
 
 ## 4. Quality requirements
@@ -78,6 +79,8 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | The car turns too wide for the U-turns. On `pink_1` no line exists for a circle over about 27 cm, and our car needs 27.5 and 39 cm | choose the car that turns tighter; drive in the direction where most bends go to its better side; backing up as a last resort |
 | The camera of another car looks a little higher or lower. Two degrees are enough to leave the road | `tools.camera_angle` measures it from a recording |
 | Video freezes | UDP instead of TCP; drive on by memory for up to 1 s; `tools.video_check` |
+| Pictures come late, all together | after a gap take the newest one, not the first; `tools.sim_race --late` tests it |
+| The same command is slower or faster, by the battery | the driver measures its speed while driving; `tools.sim_race --full-speed` tests it |
 | The delay is longer than believed | `tools.car latency` measures it |
 | The light in class is different | dark lines are compared with the floor next to them, not with a fixed gray |
 | Another track in the demo | no map; tested on random sheets |

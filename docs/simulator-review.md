@@ -24,7 +24,8 @@ What we took from the others: the bicycle model (F1TENTH), and random tracks, no
 | Camera | 1280 x 720, 18 pictures a second in our drives | the same; height, angle and zoom [measured from our recordings](real-car.md) |
 | Size, axles | 6.8 x 3.2 cm, 4.0 cm | the same |
 | Top speed | 47 to 83 cm/s, by mode | 47 cm/s, set higher to copy our car |
-| A lap of the white board at 40% | 10.0 to 12.7 s | about 12 s |
+| A lap of the white board at 40% | 10.0 to 12.7 s, 11.2 on average | 11.1 s, or 11.5 s with late pictures |
+| When pictures arrive | every 47 ms, but the Wi-Fi holds some up and then delivers them together | on time, or late as in our recorded race with `--late` |
 | Turning circle | 27.5 cm right, 37 to 42 cm left, from recordings of our car | 20 cm for an ideal car, or the real numbers with `--our-car` |
 | Delay | 0.21 s, from recordings of our car | 0.12 s, or 0.21 s with `--our-car` |
 | Acceleration | not measured yet | **guessed** |
