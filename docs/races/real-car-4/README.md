@@ -10,7 +10,10 @@ in these laps. 2 laps in the first minute.
 **How it was timed.** With the clock in `commands.csv`, each time the camera sees the same view again. The laps begin at rows 82, 358,
 753, 1361, 1734, 2291, 2734 and 3004, and the last one ends at row 3670.
 
-**Stops.** It stopped 25 times and backed up 24 times in these laps, and always went on alone. We did not count lane exits. Later it gave
+**Lane.** No exit found in these 8 laps, but three times a left wheel was on the line, in laps 3, 6 and 8.
+[How it was measured](../../testing.md#races-on-the-real-car).
+
+**Stops.** It stopped 25 times and backed up 24 times in these laps, and always went on alone. Later it gave
 up (`lost`, at 215 s) and a person pressed G again. Then it drove two more laps of **8.3 and 9.5 s**, almost without stopping: so this is
 what the car can do on this board. They are not in the clip.
 This was before the fixes of the morning: [why it corrected itself for no reason](../../benchmark/race.md#why-the-car-corrected-itself-for-no-reason).

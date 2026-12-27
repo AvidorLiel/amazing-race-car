@@ -58,7 +58,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | ID | Requirement | Goal | State |
 | --- | --- | --- | --- |
 | NFR-1 | Pass mark | 1 lap in 60 s, no lane exit | simulator: met. Real car: met, first lap 10.8 s ([race 1](races/real-car-1)) |
-| NFR-2 | Race goal | 5 laps in 60 s, no lane exit | simulator: 6.1. Real car: 5, no exit seen, one time it backed up ([race 1](races/real-car-1)) |
+| NFR-2 | Race goal | 5 laps in 60 s, no lane exit | simulator: 6.1. Real car: 5, no exit found, one time it backed up ([race 1](races/real-car-1)) |
 | NFR-3 | Decide before the next picture | under 40 ms | about 20 ms, and under 27 ms in 95% of the pictures, on pictures of our own drives, on a cloud machine. Not measured on the laptop |
 | NFR-4 | No new picture: slow down, then stop | after 0.3 s, and 1 s | `test_car` |
 | NFR-5 | The program hangs: stop | within 0.35 s | `test_car` |

@@ -10,8 +10,8 @@ a row**, and then it left the lane.
 **How it was timed.** With the clock in `commands.csv`, each time the camera sees the same view on the long
 straight, 2 seconds after the start. The fifth lap ended 57.4 s after G.
 
-**Lane.** We saw no exit in the pictures we checked from these 9 laps. The camera does not see the wheels, so a wheel on
-a line can be missed.
+**Lane.** No exit found in these 9 laps. The closest was in lap 7, 72 s after G: the right wheels were on the line. In the other laps they stayed
+inside it, once by only 0.1 cm (lap 9). [How it was measured](../../testing.md#races-on-the-real-car).
 
 **Stops.** It stopped alone 5 times during the 9 laps and went on alone, twice after backing up a little. In the
 first minute: 3 stops, 1 of them with backing up. Twice more it stopped for a single picture. No person pressed a key: the line at

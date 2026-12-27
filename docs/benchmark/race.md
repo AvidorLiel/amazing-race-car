@@ -175,25 +175,28 @@ minute, and leaves the lane 39 times in 8 races of 25 s (with late pictures, and
 
 ## Why the car corrected itself for no reason
 
-On 27 December the car drove well for a while, but often it stopped and backed up in the middle of the road. In four recorded
-drives it stopped 78 times, and most of these times it was inside the road. The [camera angle](../real-car.md) in the settings was
+On 27 December the car drove well for a while, but often it stopped and backed up in the middle of the road. In [four recorded
+drives](../testing.md#races-on-the-real-car) it stopped 77 times, and most of these times it was inside the road. The [camera angle](../real-car.md) in the settings was
 wrong, so the car believed that it had left the road.
 
-**The same pictures, the new driver.** All pictures of these drives were given to today's driver, one by one:
+**The same pictures, the new driver.** All pictures of these drives were given to today's driver, one by one, at the times when they
+came:
 
 | Drive | Board | Stops in the real drive | Places where today's driver would stop |
 | --- | --- | --- | --- |
-| race 1 | white | 9 | 2, one of them after the car had left the road at the end |
-| A | white | 9 | 1 |
-| C | white | 18 | 0 |
-| B | pink | 42, and twice `lost` | 4 |
+| [race 1](../races/real-car-1) | white | 9 | 1, after the 9 laps, when the car was on the border |
+| [race 2](../races/real-car-2) | white | 9 | 0 |
+| [race 3](../races/real-car-3) | white | 17 | 0 |
+| [race 4](../races/real-car-4), its 8 laps | pink | 25 | 2, for one picture each |
+| race 4, after the 8 laps, with a gap of 44 s in the video | pink | 17 | 6 |
 
-We looked at these 7 places. In 5 the car really was outside the road. In the other 2 it stood close to a border and faced it.
+We looked at these 9 places. In 5 the car was outside the road or on the border, and in 2 a person held it in the air. In the other
+2, in the 8 laps of race 4, it was close to a border and faced it.
 The pictures stay the same whatever the driver decides, so this shows what it sees, not where it would go.
 
 **What it sees.** On 3,469 of the 15,798 pictures of these drives, spread over all of them, before and after:
 
-| | race 1 | A | C | B, pink |
+| | race 1 | race 2 | race 3 | race 4, pink |
 | --- | --- | --- | --- | --- |
 | Not sure enough to drive by the road | 22% → 1.8% | 18% → 1.6% | 35% → 0.7% | 34% → 4.0% |
 | Yellow line more than 1.5 cm beside the dashes | 1.6% → 0 | 1.7% → 0 | 3.3% → 0 | 6.4% → 0 |

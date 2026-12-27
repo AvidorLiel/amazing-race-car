@@ -12,8 +12,10 @@ in 90% to 99% of the pictures.
 first minute and 9 in a row, with nobody touching the controls. The best lap took 10.0 s, and the pass mark is 60 s. It stopped
 by itself a few times and went on. After the ninth lap it turned too much at the end of a bend, crossed the border
 and followed the road next to it. In three more drives of the same night it drove [5](races/real-car-2) and
-[12 laps](races/real-car-3) in a row on the white board and [8](races/real-car-4) on the pink one. They were slower, because it often
-stopped and backed up for no reason. We found out why (point 2) and fixed it, but the fixed version did not drive on the real car yet.
+[12 laps](races/real-car-3) in a row on the white board and [8](races/real-car-4) on the pink one. They were slower for two reasons. It
+often stopped and backed up for no reason, 18% to 34% of the time (8% in the first race). And in two of them the same command moved
+the car at only 20 and 18 cm/s, not 34, probably because of the battery. We found out why it stopped (point 2) and fixed it, but the
+fixed version did not drive on the real car yet.
 
 **What we learned**
 

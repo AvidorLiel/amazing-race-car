@@ -19,7 +19,7 @@ one minute without leaving its lane. Nobody touches the controls.
 **In scope:** finding the road in the picture, planning speed, steering, a simulator, the link to
 the real car, a page for the phone, recording, tests and measurements.
 **Not in scope:** a learned model, a map of the track, other cars. Obstacles belong to the later course
-project, SketchDrive: [idea](docs/README%20%285%29.md), [SRS](docs/SRS_SketchDrive.pdf).
+project, SketchDrive: [idea](docs/sketchdrive.md), [SRS](docs/SRS_SketchDrive.pdf).
 
 ## Try it in three minutes, without a car
 
@@ -67,7 +67,7 @@ The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 | Same, over the real UDP link code in real time | **6.1**, no lane exit | simulated car, 26 December |
 | Road found in real pictures | **90% to 99%** in 5 videos of the course, 5,268 pictures | real videos |
 | Sure enough of the road to drive by it | **96% to 99%** in 4 drives of our own car, 3,469 pictures | real videos |
-| **Our own car**, white board, 40% speed | **5 laps in the first minute**, 9 in a row, best lap 10.0 s | [race 1](docs/races/real-car-1) |
+| **Our own car**, white board, 40% speed | **5 laps in the first minute**, 9 in a row, best lap 10.0 s, [no lane exit found](docs/testing.md#races-on-the-real-car) in them | [race 1](docs/races/real-car-1) |
 | Our own car, three more recorded drives, 40% speed | white board **12 laps in a row**, in 3:49 minutes, pink board **8 in a row**, with many short stops | [race 2](docs/races/real-car-2), [3](docs/races/real-car-3), [4](docs/races/real-car-4) |
 | Our own car as we measured it, 40% speed, with pictures that come late as in the real race | white board **5.2**, pink board **6.7** laps in one minute, no lane exit | simulator |
 

@@ -29,7 +29,7 @@ Two recorded races, 60 s each, with `raw.mp4`, `overlay.mp4`, `commands.csv` (on
 
 | Race | Car | Track | Speed limit | Laps in 60 s | Lane exits |
 | --- | --- | --- | --- | --- | --- |
-| [simulation](races/simulation) | ideal, turns in 20 cm | `pink_1` | 80% | 6.16 | 0 |
+| [simulation](races/simulation) | ideal, turns in 20 cm | `pink_1` | 80% | 6.17 | 0 |
 | [simulation-our-car](races/simulation-our-car) | ours, as measured, with late pictures | `white_1` | 40% | 5.16 | 0 |
 
 All the results: [benchmark/race.md](benchmark/race.md).
@@ -41,10 +41,10 @@ the bad ones.
 
 | Date and time | Car | Track | Speed limit | Laps in 60 s | Best lap | Lane exits | Backed up | Video link |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 27 Dec, night | not noted | white board | 40% | 5 | 10.0 s | none seen in 9 laps, then left the lane | 1 in the first minute | [race 1](races/real-car-1) |
-| 27 Dec, night | not noted | white board | 40% | 3 | 10.9 s | not counted | 4 in the first minute | [race 2](races/real-car-2), 5 laps in a row |
-| 27 Dec, night | not noted | white board | 40% | 3 | 14.0 s | not counted | 3 in the first minute | [race 3](races/real-car-3), 12 laps in a row, in 3:49 minutes |
-| 27 Dec, night | not noted | pink board `pink_2` | 40% | 2 | 13.5 s | not counted | 6 in the first minute | [race 4](races/real-car-4), 8 laps in a row. Later two more, of 8.3 and 9.5 s |
+| 27 Dec, night | not noted | white board | 40% | 5 | 10.0 s | none found in 9 laps, once a wheel on the line. Then it left the lane | 1 in the first minute | [race 1](races/real-car-1) |
+| 27 Dec, night | not noted | white board | 40% | 3 | 10.9 s | none found in 5 laps | 4 in the first minute | [race 2](races/real-car-2), 5 laps in a row |
+| 27 Dec, night | not noted | white board | 40% | 3 | 14.0 s | 1 in 12 laps, at the start of the first | 3 in the first minute | [race 3](races/real-car-3), 12 laps in a row, in 3:49 minutes |
+| 27 Dec, night | not noted | pink board `pink_2` | 40% | 2 | 13.5 s | none found in 8 laps, 3 times a wheel on the line | 6 in the first minute | [race 4](races/real-car-4), 8 laps in a row. Later two more, of 8.3 and 9.5 s |
 | | | | | | | | | |
 | | | | | | | | | |
 
@@ -53,6 +53,15 @@ starts at G.
 
 How to count: start a timer at G. A lap is full when the car passes the place where it started. A lane exit
 is any wheel over a black border. Upload the folder of the race to a shared drive, and put the link here.
+
+**How the lane exits in these four races were measured.** From the recordings, picture by picture. The program finds both borders,
+moves them by the car's own motion, and so knows how far the outer sides of the wheels are from them. Then we looked at the pictures of
+each place where it said "over". One of them was wrong: race 3, lap 6, just after backing up. The lines are 0.4 cm wide, so "on the line"
+means up to 0.5 cm over the inner edge. The one real exit was 1.7 cm.
+
+*How far to trust it:* in 12 simulated races, where the truth is known, it found 11 of 12 exits. Near a border the distance was right
+within 0.5 cm in 75% of the pictures, and within 1 cm in 91%. In the four recordings it is known in 92%, 86%, 84% and 74% of the pictures.
+The others are mostly bends and backing up, where a border is out of view. So a short exit could still be missed.
 
 Before the table was started, on 26 December: the car drove by camera at 55% with the first driver,
 well for a while, and then left the road. That was not timed.

@@ -13,7 +13,10 @@ long straight and pressed G again, 38.9 s after the start of the recording. From
 **How it was timed.** With the clock in `commands.csv`, each time the camera sees the same view again. The laps begin at rows 455, 640,
 957, 1237 and 1457, and the last one ends at row 1751.
 
-**Stops.** It stopped 7 times in these laps and backed up 6 times, and always went on alone. We did not count lane exits.
+**Lane.** No exit found in these 5 laps. The wheels stayed at least 1.2 cm from the lines.
+[How it was measured](../../testing.md#races-on-the-real-car).
+
+**Stops.** It stopped 7 times in these laps and backed up 6 times, and always went on alone.
 This was before the fixes of the morning: [why it corrected itself for no reason](../../benchmark/race.md#why-the-car-corrected-itself-for-no-reason).
 
 **Files**
