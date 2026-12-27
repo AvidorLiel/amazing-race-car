@@ -22,6 +22,16 @@ def test_five_laps_in_a_minute(track, backwards):
     assert result.backed_up == 0
 
 
+@pytest.mark.parametrize("backwards", [False, True])
+def test_our_white_board(white_track, backwards):
+    """The road is wider in the bends. On 27.12 the real car stopped there and backed off the board."""
+    result = race(believed_config(23, 23), white_track.reversed() if backwards else white_track,
+                  50, 20)
+    assert result.laps > 1.1
+    assert result.lane_exits == 0
+    assert result.backed_up == 0
+
+
 def test_a_race_is_saved_in_the_files_of_the_assignment(track, tmp_path):
     folder = tmp_path / "race"
     race(believed_config(20, 20), track, 80, 1.0, folder)

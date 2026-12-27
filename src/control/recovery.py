@@ -2,6 +2,8 @@
 
 drive -> brake -> reverse -> settle -> drive
 
+After braking the car looks again while it stands. If it is on the road after all, it drives on:
+backing up without a reason once took our car off the board.
 Backing up is half "the way we came" and half a three-point turn, with the front wheels turned
 the other way: the car comes back, and at the same time turns its nose along the road.
 There is no camera at the back, so the distance and the number of tries are limited.
@@ -77,7 +79,8 @@ class Recovery:
     # Seeing: do not jump to the lane next to ours
 
     def _look(self, frame: np.ndarray) -> LaneEstimate:
-        starting_over = self._phase == "settle"
+        starting_over = self._phase == "settle" or \
+            (self._phase == "brake" and abs(self._motion.speed_cm_s) < STILL_CM_S)
         if starting_over:  # standing still: believe the eyes, not the guess of how we moved
             self._seen_s, known, self._path = -math.inf, self._path, np.empty((0, 2))
         estimate = super()._look(frame)
@@ -151,6 +154,11 @@ class Recovery:
         waited = time_s - self._since_s >= self._rules.pause_s \
             and abs(self._motion.speed_cm_s) < STILL_CM_S
         if self._phase == "brake" and waited:
+            # Only once at the same place, or it would stop here again and again.
+            if self._tries == 1 and self._can_go_on(time_s, wheel):
+                self._enter("drive", time_s)
+                self._fine_s = time_s
+                return wheel, min(speed, self._rules.reverse_pct)
             self._enter("reverse", time_s)
         elif self._phase == "settle" and waited:
             self._enter("drive", time_s)

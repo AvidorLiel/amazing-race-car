@@ -109,3 +109,18 @@ def test_it_stands_still_before_changing_direction(config, track, rules):
     speeds = [speed for speed, _, _ in seen]
     first = next(i for i, speed in enumerate(speeds) if speed < 0)
     assert speeds[first - 5:first] == [0] * 5
+
+
+def test_it_looks_again_before_it_backs_up(config, track, rules):
+    """27.12: our car stopped in the middle of the road, then backed up off the board."""
+    config = car_that_turns(config, 20)
+    sim, driver = Simulator(config, track), make(SafeRaceDriver, config, rules)
+    drive(sim, driver, 15)
+    for _ in range(60):                                  # nothing to see, until it brakes
+        drive(sim, driver, 1, change=lambda frame: frame * 0 + 128)
+        if driver.mode == "brake":
+            break
+    assert driver.mode == "brake"
+    seen = drive(sim, driver, 100)
+    assert all(speed >= 0 for speed, _, _ in seen)
+    assert seen[-1][2].progress_cm > seen[0][2].progress_cm + 20
