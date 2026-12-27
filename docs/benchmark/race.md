@@ -141,7 +141,7 @@ good or a little better than without it (26 December).
 **The car measures its own speed.** The settings say 47 cm/s. A simulated car of 35, 60 and 75 cm/s was measured as
 0.76, 1.25 and 1.57 of that after 20 s (true: 0.74, 1.28, 1.60). With our own car and late pictures: 0.58 to 0.62 (true 0.53), 0.87
 (true 0.82) and 1.16 to 1.17 (true 1.12). A little too high is the safe side. On the recordings of our four drives it says
-34, 32, 18 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 33, 19 and 18.
+34, 33, 18 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 33, 19 and 18.
 
 ## Our own car
 
@@ -224,11 +224,11 @@ cm/s is a little more than in our fastest drive:
 | Board | It really drives | Before: laps a minute | Exits | Backed up | Now: laps a minute | Exits | Backed up |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `pink_2` | 18 cm/s | 4.2 | 0 | 0 | 4.3 | 0 | 0 |
-| `pink_2` | 28 cm/s | 6.0 | 1 (in 1 race) | 0 | 5.9 | 0 | 0 |
+| `pink_2` | 28 cm/s | 6.0 | 1 (in 1 race) | 0 | 6.0 | 0 | 0 |
 | `pink_2` | 38 cm/s | 3.7 | 50 (in 8 races) | 43 | 7.1 | 0 | 0 |
 | `white_1` | 18 cm/s | 3.2 | 0 | 0 | 3.2 | 0 | 0 |
 | `white_1` | 28 cm/s | 4.8 | 0 | 0 | 4.6 | 0 | 0 |
-| `white_1` | 38 cm/s | 5.7 | 6 (in 3 races) | 5 | 5.3 | 0 | 0 |
+| `white_1` | 38 cm/s | 5.7 | 6 (in 3 races) | 5 | 5.4 | 0 | 0 |
 
 What we changed ([how it works](../control-loop.md)):
 

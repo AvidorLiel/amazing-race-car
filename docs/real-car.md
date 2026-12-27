@@ -66,7 +66,7 @@ seemed too close to the borders and were ignored, the yellow line jumped from si
 it had left the road. The results before and after: [benchmark/race.md](benchmark/race.md).
 
 **The speed changes from drive to drive** with the same command, probably with the battery. So the settings hold the higher one,
-which is the safe side, and the car measures its own speed during the first meter or two of every drive.
+which is the safe side, and the car measures its own speed in the first two meters of every drive.
 
 **Another car, or a camera that moved.** The same model can differ by degrees: in five videos of the course, from other cars,
 the camera looks 0.3 to 0.6 degrees down. One degree of error does no harm, two can. So measure it from the last drive. It

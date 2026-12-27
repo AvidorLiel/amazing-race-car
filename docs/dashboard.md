@@ -52,6 +52,9 @@ within half a second of pressing "עצור". **With the real car and a real phon
 
 - The phone needs the car's Wi-Fi to accept a **second device. This was never tested.** If the phone
   cannot join, or the video stops when it does, drive from the computer.
+- **Another way to try, without the car's Wi-Fi:** connect the phone to the computer with a USB cable and turn on USB
+  tethering (sharing the internet) on the phone. The computer stays on the car's Wi-Fi. Then start
+  `-m tools.dashboard --phone`, and open the address that is not marked "on the car's Wi-Fi". Not tested yet.
 - Windows Firewall may ask for permission the first time. Allow Python on public networks too:
   Windows usually treats the car's Wi-Fi as public. Without that the phone sees nothing.
 - The phone may warn that this Wi-Fi has no internet. Stay connected to it.
