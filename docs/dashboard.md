@@ -27,7 +27,7 @@ The page itself needs no internet. Ctrl+C in the terminal stops the car and ends
 | נתיב | `LaneDriver`: follows the center dashes |
 | ידני | You: hold "גז" to move, and left/right to steer. Arrows and WASD work too |
 
-While it drives, the dial shows the speed command, with a pink mark at the highest speed you allowed, and the steering wheel
+While it drives, the dial shows the speed command, with a light blue mark at the highest speed you allowed, and the steering wheel
 turns with the wheel command. The clock runs from "סע". With the simulated car, laps are counted by the distance it drove. With
 the real car nobody knows that, so press "סיום הקפה" each time it passes the line.
 
@@ -82,7 +82,7 @@ page. Without a car it said that there is no video after 16 s. **With the real c
 
 ## Good to know
 
-- The colours are those of our boards: pink foam board, black marker, and the yellow line that the car follows. The letters are
+- The colours are soft blues on white. Red is used only for stopping the car, so it is easy to find. The letters are
   [Rubik](https://github.com/googlefonts/rubik), a free font (SIL Open Font License, in `src/web/static/fonts/OFL.txt`). They are files of this
   project, because the car's Wi-Fi has no internet.
 - Videos are `mp4v`. Most browsers do not play that, so the program opens the file and sends the page single pictures.

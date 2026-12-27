@@ -368,11 +368,10 @@ def test_the_page_starts_at_the_speed_that_its_note_recommends(desk):
 
 def test_the_page_gets_its_letters_and_the_boards_from_this_program(desk):
     page = desk.request("GET", "/?token=good-token")[1].decode()
-    for style in ("normal", "italic"):
-        for part in ("hebrew", "latin"):
-            font = desk.request("GET", f"/font?token=good-token&name=rubik-{part}-{style}")
-            assert font[0] == 200 and font[1][:4] == b"wOF2"
-    assert "rubik-${part}-${style}" in page
+    for part in ("hebrew", "latin"):
+        font = desk.request("GET", f"/font?token=good-token&name=rubik-{part}")
+        assert font[0] == 200 and font[1][:4] == b"wOF2"
+    assert "name=rubik-${part}`" in page
     for name in re.findall(r'data-track="(\w+)"', page):
         status, jpeg = desk.request("GET", f"/track?token=good-token&name={name}")
         height, width = jpeg_size(jpeg)
