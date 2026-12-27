@@ -5,7 +5,7 @@ Exercise 4, Introduction to Software Engineering, Ariel University. By Liel Avid
 
 ![The driver's view of five real videos](docs/media/real-video-overlay.jpg)
 
-*Real videos from the car's camera, floor only. Green: the road we found. Red: its borders.
+*Five real videos of the course, floor only. Green: the road we found. Red: its borders.
 Yellow: the middle of the road. The commands we would send are above each picture.*
 
 ## The problem
@@ -40,6 +40,8 @@ the address it prints:
 python -m tools.dashboard
 ```
 
+![The page on a computer and on a phone, with the simulated car](docs/media/dashboard.jpg)
+
 ## How it works
 
 ```
@@ -49,8 +51,8 @@ picture -> seen from above -> road between two borders -> best line and speed ->
 ```
 
 1. **From above.** The picture is flattened to a map of the floor, where 10 pixels are 1 cm.
-2. **The road.** Two solid black borders with a dashed line between them. When only one border is in view,
-   the dashes tell which side of it is the road.
+2. **The road.** Two solid black borders with a dashed line between them. A line that ends inside the picture is
+   a dash, one that goes on is a border. When only one border is in view, the dashes tell which side of it is the road.
 3. **The line.** From the lines this car is able to drive, choose one that keeps its whole body in the lane.
 4. **The speed.** Fast on a straight, and braking before the bend, early enough.
 5. **Mistakes.** If the car leaves the road it stops, backs up a little and tries again, at most 3 times.
@@ -61,10 +63,12 @@ The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 
 | What | Result | Where from |
 | --- | --- | --- |
-| Laps in one minute, `pink_1`, 80% speed | **6.1**, no lane exit, both directions | simulator |
-| Same, over the real UDP link code in real time | **6.1**, no lane exit | simulated car |
-| Road found in real pictures | **88% to 100%** in 5 videos, 5,268 pictures | real videos |
+| Laps in one minute, `pink_1`, 80% speed | **6.1 to 6.2**, no lane exit, both directions | simulator |
+| Same, over the real UDP link code in real time | **6.1**, no lane exit | simulated car, 26 December |
+| Road found in real pictures | **90% to 99%** in 5 videos of the course, 5,268 pictures | real videos |
+| Sure enough of the road to drive by it | **96% to 99%** in 4 drives of our own car, 3,469 pictures | real videos |
 | **Our own car**, white board, 40% speed | **5 laps in the first minute**, 9 in a row, best lap 10.0 s | [recorded race](docs/races/real-car-1) |
+| Our own car as we measured it, 40% speed | white board **4.8**, pink board **6.1** laps in one minute, no lane exit | simulator |
 
 ![Our own car driving by itself](docs/media/real-car-race.jpg)
 
@@ -72,9 +76,18 @@ The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 
 ![The same driver in the simulator](docs/media/simulation-overlay.jpg)
 
-The simulator results assume a car that turns in a circle of 20 cm. That is an assumption, not a
-measurement: see [limits](docs/benchmark/race.md#what-the-results-depend-on). A recorded simulator race is in
-[docs/races/simulation](docs/races/simulation): original video, overlay, and `time,frame,wheel,speed`.
+*Top: the ideal car on `pink_1`. Bottom: our own car, as we measured it, on our white board.*
+
+The first line of the table is for a car that turns in a circle of 20 cm. Our own car needs 27.5 cm to the right and about 39 cm
+to the left, so the U-turns of `pink_1` are too tight for it: see
+[what the results depend on](docs/benchmark/race.md#what-the-results-depend-on).
+
+The recorded race was driven before the last change. In that night the car also stopped and backed up for no reason. We found
+[why](docs/benchmark/race.md#why-the-car-corrected-itself-for-no-reason) in the recordings and fixed it. The fix was checked
+on the recordings and in the simulator, but not yet on the car.
+
+Two recorded simulator races, with original video, overlay and `time,frame,wheel,speed`: [the ideal car](docs/races/simulation)
+and [our car](docs/races/simulation-our-car).
 
 ## Drive the real car
 

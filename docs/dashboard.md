@@ -1,7 +1,9 @@
 # Dashboard
 
 One web page that connects, drives, tests and shows everything. Do the
-[setup](simulator.md) first. Commands start with `.venv\Scripts\python`.
+[setup](simulator.md) first. Commands start with `python`.
+
+![The page on a computer and on a phone, with the simulated car](media/dashboard.jpg)
 
 | Command | What it does |
 | --- | --- |
@@ -39,6 +41,12 @@ value. You write it into the config file yourself.
 
 After each of these only "סע" starts it again. Connecting again never does.
 If the computer itself loses the car's Wi-Fi, no stop can arrive. See [real-car.md](real-car.md).
+
+## What was tried
+
+On 27 December, in a real browser (Chromium), with the simulated car: a screen of a computer and one of a phone.
+Connect, "סע", 26 seconds of driving, "עצור", and the recording in the list. No errors in the page. The page showed speed 0
+within half a second of pressing "עצור". **With the real car and a real phone it was not tried yet.**
 
 ## Phone: read before relying on it
 

@@ -15,18 +15,25 @@ the same driver. It gets a picture and a time, and gives back wheel % and speed 
 | 8 | Send it | `src/car/link.py` |
 
 **1. From above.** We know how high the camera is and where it looks, so each floor pixel has a place in cm.
-Only the part up to about 27 cm ahead is used. Farther away, thin lines are not clear.
+Only the part from 10 to 33 cm ahead of the rear wheels is used. Nearer than that the camera sees nothing, and
+farther away thin lines are not clear. The camera angle must be right: with a guess that was 2 degrees off,
+everything looked a quarter nearer than it is ([how we measured it](real-car.md)).
 
 **2. The road.** First, what is a line? Pencil is lighter than marker, and also thinner. So a pixel is a line for
 sure only if it is dark and there is enough ink in the 7 mm around it (`min_ink` in `configs/driver.yaml`). A
 lighter pixel counts only right next to a sure one: it is the soft edge of the same line. These two thresholds
-are called hysteresis (`src/perception/ink.py`). Then long ink is a border, short ink is a dash. From the car, a path
-walks forward along the places that are half a lane from a border. It may not cross a border. If the path has no
-dashes but there are dashes on the other side of the border, the path along the dashes wins.
+are called hysteresis (`src/perception/ink.py`).
 
-On our white board the road is 12 cm wide on a straight but up to about 20 cm in a bend, and some dashes are
-6 to 7 cm long. So a long dash is not taken for a border when it stands in a row with others, and where such a row is
-seen, the middle of the road is the row and not half a lane from a border.
+Is a line a border or a dash? Look where it ends. A border goes all around the board, so in the picture it ends only
+where the view ends. A dash ends in the middle of the picture. The length says little: on our white board some
+dashes are 7 cm long, and a border with a hole in it has short pieces.
+
+Between two borders there is always a dashed line, so the dashes lead: if a row of them starts at the car and has a
+border beside it, the middle of the road is that row. This also works where the road is 9 cm wide or 20, as in the
+bends of our boards. After the row, or without one, the path walks on through the places that are half a lane from a
+border. It may not cross a border.
+
+Every road comes with a trust from 0 to 1. Below 0.5 the car does not steer by it, and goes on by memory.
 
 **3. Memory.** The car remembers the road it saw a moment ago, and moves it as the car moves. A road that
 suddenly appears more than 3 cm away is the neighbor lane, and is ignored. If only the start of the road is
@@ -54,6 +61,8 @@ Commands take time to arrive, so we aim from where the car *will be*, not from w
 
 **7. Recovery.** Off the road, or blind for 0.12 s: stop and look again. If the car stands on the road, just drive on.
 If not, back up 4 to 14 cm while turning the nose along the road, and drive on slowly. After 3 tries in a row it stands still.
+Where the car is on the road is known mostly from memory, because the camera does not see the floor beside the car. If
+the picture and the memory disagree, the picture wins.
 
 **8. Safety.** The link sends every command several times and limits the speed. When a picture is
 late the car goes on by memory, and slows down after 0.3 s. No picture for 1 s, or a program that hangs for 0.3 s,

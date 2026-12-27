@@ -1,7 +1,7 @@
 # Driving the real car
 
 Do the [setup](simulator.md) first, while you still have internet. Then join the car's Wi-Fi.
-Commands start with `.venv\Scripts\python`. Add `--fake` to any of them to practice without a car.
+Commands start with `python`. Add `--fake` to any of them to practice without a car.
 
 Charge the car first. If it drops off Wi-Fi, Windows quietly returns to another known network
 (such as the university's), so look at the Wi-Fi icon before every run.
@@ -20,6 +20,10 @@ Charge the car first. If it drops off Wi-Fi, Windows quietly returns to another 
 4. **By camera:** `-m tools.car drive --race --speed 40`. Check that the road is green and the yellow
    line runs between the borders, then press G.
 
+**Which way around?** The way in which most bends go to the side where the car turns more sharply. The car
+in our recorded drives turns more sharply to the right, so it drives clockwise. If a car leaves the road
+in every tight bend, turn it around and drive the other way.
+
 Turning circle to steering angle: `angle = atan(2 * 4.0 / diameter_cm)`, in degrees. Put it in
 `max_steer_left_deg` and `max_steer_right_deg` in the `car` part of `configs/real.yaml`. 20 cm is about
 22 degrees. That part holds what differs between the real car and the simulated one.
@@ -37,20 +41,50 @@ Three things made the first runs slow and late. All were found on 27 December. W
 - **Late video.** FFmpeg decodes with one thread per processor core, and every thread holds back one
   picture. Measured with a 25 fps test video from an RTSP server on the same computer: 0.17 s with 4 cores,
   0.33 s with 8 and 0.49 s with 12. Now there is one thread, and it takes 0.05 s. The camera and the Wi-Fi of
-  the car add their own delay. The whole delay, from the camera to the wheels, was 0.23 s in two recorded drives.
+  the car add their own delay. The whole delay, from the camera to the wheels, was 0.21 s in two recorded drives.
 
 The numbers 142-148 and 32/224 were measured on the same model by
 [mobilcar](https://github.com/Haim-Barby/mobilcar) and [matala-4](https://github.com/Aaronxx2/matala-4),
 two other teams of this course. Only these facts were taken from them, no code.
+
+## Camera angle and turning circles, measured from our own drives
+
+A recorded drive is also a measurement. On 27 December the car often braked and backed up in the middle of the
+road, and the recordings showed why: the camera angle in the settings was a guess, and it was wrong.
+
+| What | How we measured it | Was | Is |
+| --- | --- | --- | --- |
+| Tilt | On a straight the two borders are parallel, so in the picture they meet at the horizon. That was 39 pixels below the middle | 1.5 degrees up | 3.5 degrees up |
+| Zoom (focal length) and height | The road is 12 cm wide by hand. And from one picture to the next, all lines on the floor must move together, like one stiff drawing | 557 pixels, 3.1 cm | 632 pixels, 3.18 cm |
+| Turning circle, right | How much that drawing turns for each centimeter, with the wheel at 100 | 21 cm (guess) | 27.5 cm |
+| Turning circle, left | The same, with the wheel at 0 | 21 cm (guess) | 37 and 42 cm, in two drives |
+| Delay | The time from a change of the wheel command until the picture turns | 0.23 s | 0.21 s |
+
+With the wrong angle everything looked about a quarter nearer than it is, and the road 8 to 9 cm wide. So the dashes
+seemed too close to the borders and were ignored, the yellow line jumped from side to side, and the car believed that
+it had left the road. The results before and after: [benchmark/race.md](benchmark/race.md).
+
+**Another car, or a camera that moved.** The same model can differ by degrees: in five videos of the course, from other cars,
+the camera looks 0.3 to 0.6 degrees down. One degree of error does no harm, two can. So measure it from the last drive. It
+needs a few seconds on a straight:
+
+```bash
+python -m tools.camera_angle
+```
+
+It prints the angle, and what to write in `configs/sim.yaml` if the settings do not fit. Without a drive: run `drive --race`, do not
+press G, push the car slowly by hand along a straight for 10 seconds, and press Q.
 
 ## Borders, and getting back on the road
 
 `-m tools.car drive --race --speed 55` follows the middle between the two black borders. The road
 is painted green and its borders red. `--camera` is the older driver, which follows the dashes.
 
-With both, a car that leaves the road or loses sight of it stops, backs up at most 14 cm, and tries
-again, at most 3 times in a row. Then it stands still with `lost`. It cannot see behind it, so keep
-the space behind the sheet clear. Settings: `configs/recovery.yaml`. To turn driving backward off,
+With both, a car that leaves the road or loses sight of it stops, backs up, and tries again, at most 3
+times in a row. Then it stands still with `lost`. It cannot see behind it, so it never backs up farther than
+14 cm behind the farthest place it reached, all tries together. Keep that space clear. A wheel a little over
+the line is no reason to stop, if the car sees the road and points along it. Settings:
+`configs/recovery.yaml`. To turn driving backward off,
 set `max_reverse_pct: 0` in `configs/real.yaml`. In `commands.csv`, a negative speed is backward.
 
 If the car turns too late, raise `turn_early_s` in `configs/race.yaml` by 0.05 at a time (`--race`).

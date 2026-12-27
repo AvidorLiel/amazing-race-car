@@ -4,9 +4,9 @@
 speed, steers, and corrects itself when it leaves the road. With it come a simulator, a page for the phone,
 recording of every race, and tests.
 
-**What works.** In the simulator the car drives 6.1 laps a minute at 80% speed without leaving the lane, in both
+**What works.** In the simulator the ideal car drives 6.1 laps a minute at 80% speed without leaving the lane, in both
 directions. The goal was 5, and the pass mark is 1. In five real videos of the course, the road is found
-in 88% to 100% of the pictures.
+in 90% to 99% of the pictures.
 
 **On our own car.** In a [recorded race](races/real-car-1) on our white board, at 40% speed, it drove 5 laps in the
 first minute and 9 in a row, with nobody touching the controls. The best lap took 10.0 s, and the pass mark is 60 s. It stopped
@@ -18,11 +18,15 @@ and followed the road next to it. This is one race, on one board: more races are
 1. **Simple image processing was enough.** The track has clear rules (two borders, dashes between them), and
    writing the rules down took less than collecting pictures for a model. It is also easier to explain.
 2. **The simulator can fool you.** Our road finder was almost perfect in it, but in five real
-   videos it missed the road in 20% to 37% of the pictures. Real pictures have to be part of the tests.
-3. **The car matters as much as the code.** A car that turns in a 31 cm circle cannot pass the U-turns
-   of this track, however good the program is.
+   videos it missed the road in 20% to 37% of the pictures. Later it happened again. The camera angle was a guess, 2
+   degrees wrong, and the simulator drew its pictures with the same guess. So all tests passed, while the real car
+   stopped and backed up in the middle of the road. Real pictures have to be part of the tests.
+3. **The car matters as much as the code.** A car that turns in a 31 cm circle cannot pass the tight U-turns
+   of `pink_1`, however good the program is.
 4. **Delay is the enemy of speed.** The car acts on old pictures. Knowing the delay is worth more than a stronger
    motor.
+5. **A recording is a measurement.** From the videos of our own drives we measured the camera angle, the turning circle
+   to each side and the delay. All three guesses had been wrong. We should have recorded and looked earlier.
 
-**What we would do next.** Measure the car that races, use its numbers in the simulator, calibrate the lens with
-a chessboard, and add pictures from our own races to the tests.
+**What we would do next.** Drive the newest version many times on both boards and count how often it succeeds, let the
+car measure its own turning circle while it drives, and check the lens with a chessboard.

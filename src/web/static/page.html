@@ -465,7 +465,7 @@ function render() {
   $("limit").disabled = !still;
   $("limit-text").textContent = $("limit").value + "%";
   $("limit-note").textContent = still ?
-    "התחילו לאט. במכונית האמיתית המנוע מתחיל לזוז רק בערך מ-25%." :
+    "התחילו ב-40%. אם המכונית יוצאת מהכביש בפניות, הורידו ל-30%." :
     "";
 
   $("go").disabled = phase !== "ready" || !state.video;

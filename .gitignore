@@ -4,4 +4,4 @@ __pycache__/
 .coverage
 runs/
 # Raw videos: several exceed GitHub's 100 MB limit, and people are visible in them.
-media/
+/media/

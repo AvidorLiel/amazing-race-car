@@ -2,21 +2,21 @@
 
 Setup (once), Python 3.11:
 
-```powershell
-py -3.11 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+```bash
+python -m pip install -r requirements.txt
 ```
 
 If pip reports an SSL certificate error, add `--use-feature=truststore`.
 
-| Command (prefix with `.venv\Scripts\python`) | What it does |
+| Command (starts with `python`) | What it does |
 | --- | --- |
 | `-m tools.drive` | Drive by keyboard: A/D steer, W/S speed, SPACE stop, R restart, Q quit |
 | `-m tools.drive --camera --steer 27` | Watch it drive by camera only, with wheels that turn 27° |
 | `-m tools.drive --camera --steer 27 --scenario scenarios/s08_slalom.json` | The same, with obstacles on the road. Keys 1/2/3 add a tree/barrier/ramp ahead, X removes all |
 | `-m tools.drive --race --speed 80` | Watch the race driver, the one for the real car |
 | `-m tools.sim_race --speed 80` | One minute of racing: prints laps and lane exits, saves videos and CSV in `runs/` |
-| `-m tools.sim_race --pencil 1 --cuts 1` | The same with a pencil sketch on the sheet, and with short cuts in the video |
+| `-m tools.sim_race --our-car --track white_1 --speed 40` | The same with the camera, turning circles and delay of our real car. Boards: `white_1`, `pink_2`, `pink_1` |
+| `-m tools.sim_race --pencil 1 --cuts 1` | With a pencil sketch on the sheet, and with short cuts in the video |
 | `-m tools.race_benchmark` | Laps and lane exits of the drivers on several sheets |
 | `-m tools.overlay video.mp4` | Draw the road, yellow middle, wheel % and speed % on a real video, with CSV |
 | `-m tools.benchmark` | Laps, collisions and lane exits on the 10 scenarios (several minutes) |
@@ -26,6 +26,7 @@ If pip reports an SSL certificate error, add `--use-feature=truststore`.
 | `-m tools.measure_sim` | Turning circle, speeds, stopping distances, laps per minute |
 | `-m tools.measure_sheet photo.jpg --size 70 100` | Measure a sheet from a phone photo |
 | `-m tools.calibrate_camera board.mp4 --square 2.5` | Lens settings from a chessboard video |
+| `-m tools.camera_angle` | How far up or down the camera looks, from the last recorded drive |
 | `-m pytest` | Run the tests |
 
 Add `--reverse` to `drive` or `measure_sim` for the other driving direction.
@@ -68,8 +69,8 @@ The real car does not use obstacle avoidance yet.
 
 ## Turning circle
 
-`configs/sim.yaml` assumes a healthy car with a full-lock circle of 20 cm. Measure the car that races and
-write its own angle there. On `pink_1` the race driver stays in the lane up to about 20 cm. What happens
+`configs/sim.yaml` is an ideal car with a full-lock circle of 20 cm. The numbers of our real car are in the `car`
+part of `configs/real.yaml`: 27.5 cm to the right and about 39 cm to the left. `--our-car` uses them. What happens
 with wider circles is in [benchmark/race.md](benchmark/race.md#what-the-results-depend-on).
 
 ## Not included yet

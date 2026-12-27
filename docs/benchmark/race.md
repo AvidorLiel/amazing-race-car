@@ -1,7 +1,8 @@
 # Tuning and benchmark
 
-All numbers were measured on 26 December 2026. "Simulator" means the driver saw only simulated camera
-pictures. The true position was used only for counting.
+All numbers were measured on 26 and 27 December 2026. "Simulator" means the driver saw only simulated camera
+pictures. The true position was used only for counting. The simulator draws with the camera angle that was measured on
+27 December, unless it says otherwise.
 
 ## How we "train"
 
@@ -9,11 +10,12 @@ There is no learned model. Training means choosing the numbers in `configs/race.
 
 1. Change one number. Run the same laps in the simulator, both directions, and other random sheets.
 2. Keep it only if there are fewer lane exits. Laps count second: a fast car outside the lane gets nothing.
-3. Check that the road finder did not get worse on the real videos (`tools.overlay`, `test_golden_frames`).
-4. On the real car, change only what was measured: turning circle, delay, speed.
+3. Check that the road finder did not get worse on real pictures: the course videos and our own drives
+   (`tools.overlay`, `test_golden_frames`).
+4. On the real car, change only what was measured: camera angle, turning circle, delay, speed.
 
 Example: how far ahead the car aims (`lookahead_cm`). 10 runs of 26 s for each value, at 80%, on 6 sheets,
-with turning circles of 16, 20 and 22 cm:
+with turning circles of 16, 20 and 22 cm (26 December, still with the guessed camera angle):
 
 | Aim | Lane exits | Seconds outside | Laps per minute |
 | --- | --- | --- | --- |
@@ -29,19 +31,20 @@ Full camera resolution, 60 s from standing still, turning circle 20 cm, 100% is 
 
 | Speed limit | Direction | Laps | Typical lap | Lane exits | Backed up |
 | --- | --- | --- | --- | --- | --- |
-| 60% | forward | 5.27 | 11.3 s | 0 | 0 |
-| 60% | reversed | 5.25 | 11.3 s | 0 | 0 |
-| 80% | forward | 6.13 | 9.8 s | 0 | 0 |
-| 80% | reversed | 6.12 | 9.8 s | 0 | 0 |
-| 100% | forward | 6.51 | 9.2 s | 0 | 0 |
-| 100% | reversed | 6.53 | 9.1 s | 0 | 0 |
+| 60% | forward | 5.31 | 11.2 s | 0 | 0 |
+| 60% | reversed | 5.29 | 11.2 s | 0 | 0 |
+| 80% | forward | 6.16 | 9.7 s | 0 | 0 |
+| 80% | reversed | 6.14 | 9.7 s | 0 | 0 |
+| 100% | forward | 6.16 | 9.1 s | 2 | 1 |
+| 100% | reversed | 6.55 | 9.1 s | 0 | 0 |
 
-In real time, through the real link code to a simulated car over UDP (`--fake`, half resolution):
+At 100% the car is at its limit: one of the two runs left the lane. We race at 80% or less.
+
+In real time, through the real link code to a simulated car over UDP (`--fake`, half resolution), measured on 26 December:
 6.06 laps at 80% and 5.63 at 70%, with no picture outside the lane.
 
 Repeat it: `python -m tools.sim_race --speed 80`, and with `--reverse`. For many runs at once, at half
-resolution: `python -m tools.race_benchmark`. At half resolution the margin is thin: at 60% and 80% one
-direction had 1 or 2 short lane exits in a minute, at 70% and 75% none.
+resolution: `python -m tools.race_benchmark`.
 
 ## What the results depend on
 
@@ -51,107 +54,143 @@ more than on our track. 25 s from standing still, sheets 1, 2 and 3, on 27 Decem
 
 | Speed limit | Before: laps | Lane exits | Backed up | Now: laps | Lane exits | Backed up |
 | --- | --- | --- | --- | --- | --- | --- |
-| 40% | 1.15, 1.05, 0.48 | 2, 2, 4 | 1, 2, 5 | 1.51, 1.51, 1.51 | 0, 0, 0 | 0, 0, 0 |
-| 60% | 0.78, 0.72, 0.23 | 5, 4, 8 | 4, 4, 4 | 2.19, 2.20, 2.19 | 0, 0, 0 | 0, 0, 0 |
-| 80% | 0.18, 0.95, 0.69 | 3, 3, 3 | 3, 4, 5 | 2.54, 2.55, 2.55 | 0, 0, 0 | 0, 0, 0 |
+| 40% | 1.15, 1.05, 0.48 | 2, 2, 4 | 1, 2, 5 | 1.51, 1.50, 1.51 | 0, 0, 0 | 0, 0, 0 |
+| 60% | 0.78, 0.72, 0.23 | 5, 4, 8 | 4, 4, 4 | 2.18, 2.18, 2.19 | 0, 0, 0 | 0, 0, 0 |
+| 80% | 0.18, 0.95, 0.69 | 3, 3, 3 | 3, 4, 5 | 2.54, 2.53, 2.54 | 0, 0, 0 | 0, 0, 0 |
 
 Two things changed. A line must be dark and thick enough (`src/perception/ink.py`). And one bad picture does not
-make the car forget the road beside it any more (`_believable` in `src/control/race_driver.py`). On the five
-course videos the road is found in 96.6% of 270 pictures, about as often as before (95 to 96%).
+make the car forget the road beside it any more (`_believable` in `src/control/race_driver.py`).
 
-**The turning circle.** This is the biggest risk. The middle line of the `pink_1` U-turns is a half
-circle about 18 to 20 cm wide.
+**The turning circle.** The middle line of the `pink_1` U-turns is a half circle about 18 to 20 cm wide. One run of
+26 s at 60% and one at 80% for each circle:
 
-| Circle | What happens in the simulator |
-| --- | --- |
-| 16 to 20 cm | 5 to 6.5 laps a minute, no lane exits at full resolution |
-| 22 cm | 5 to 5.8 laps a minute, with 2 to 4 short lane exits in 26 s |
-| 24 to 26 cm | about 3 laps a minute (measured before the aim was tuned). It leaves the lane and has to back up |
-| 31 cm | 1 to 2 laps a minute, with many lane exits (also before) |
-| over 27 cm | no line at all stays in the lane going forward, for any driver |
+| Circle | Laps a minute | Lane exits | Backed up |
+| --- | --- | --- | --- |
+| 16, 18, 20 and 22 cm | 5.2 at 60%, 6.0 to 6.2 at 80% | 0 | 0 |
+| 24 cm | 3.5 and 4.1 | 5 and 6 | 2 and 2 |
+| 26 cm | 3.3 and 3.3 | 4 and 3 | 3 and 3 |
+| 31 cm | 1.7 and 0.9 | 5 and 2 | 6 and 4 |
+| over 27 cm | no line at all stays in the lane going forward, for any driver | | |
 
-Our first car measured 31 cm left and 44.5 cm right. We think it is faulty, and assume 20 cm for a
-healthy one. **That must be measured on the car that races.** In a video of the course, the same kind of car drives
-a similar white track in about 17.5 s a lap, so U-turns like these are possible.
+Our own car turns in 27.5 cm to the right and about 39 cm to the left, so `pink_1` is too tight for it. In a video of the
+course, the same kind of car drives a similar white track in about 17.5 s a lap, so there are cars that can.
 
-**The delay.** We believe 0.12 s. If the real one is 0.20 s and we do not know it, there were 4 lane exits in
-30 s. If we believe a longer delay than the real one, the car is slower but stays in: so when in doubt, guess high.
+**The delay.** The ideal car has 0.12 s. If the real one is 0.18 s and we do not know it, the car leaves the lane at 60%. At
+50% and 55% it does not on `pink_1`, and once on another sheet. Our own car was measured: 0.21 s. If that is really 0.15 or 0.27, it still stays in the lane on both of
+our boards at 40%.
 
-**Other sheets.** On 6 random sheets at 60% (36 s each, aiming 7 cm ahead) it drove 4.1 to 5.3 laps a minute.
-Three had no lane exits, the others 2 to 6. Sheets with a U-turn tighter than the car's own circle cause lane exits.
+**Other sheets.** On 6 random sheets at 60%, 36 s each, it drove 5.2 to 5.3 laps a minute and never left the lane.
+
+**The camera angle.** The settings say 3.5 degrees up. What if the camera really looks somewhere else? Our car,
+40%, 25 s:
+
+| True angle | `white_1`: laps a minute | Lane exits | `pink_2`: laps a minute | Lane exits |
+| --- | --- | --- | --- | --- |
+| 5.5 up | 5.10 | 0 | 6.77 | 0 |
+| 4.5 up | 4.98 | 0 | 6.38 | 0 |
+| 2.5 up | 4.43 | 0 | 5.71 | 0 |
+| 1.5 up | 3.83 | 0 | 3.71 | 3 |
+| 0.5 up | 3.75 | 0 | 2.09 | 6 |
+| 0.5 down | 3.13 | 4 | 2.84 | 6 |
+
+So an error of one degree does no harm, and two degrees can. `tools.camera_angle` measures it from any recorded
+drive. In four drives of ours it was 3.2, 3.4, 3.6 and 4.1 up. In the five course videos it was 0.3 to 0.6 down. So **another
+car must be measured first**.
 
 ## Real videos
 
-Five videos of the course, 5,268 pictures. The share of pictures in which the road was found, on every 4th
-picture before and after the fix of 26 December, and on all pictures with the final program:
+Five videos of the course, recorded by other cars: 5,268 pictures. The share of pictures in which the road was found, in the
+first program, after the fix of 26 December, and today (27 December):
 
-| Video | Before | After | Final, all pictures | Wheel and speed set |
+| Video | Before (every 4th picture) | 26 December, all pictures | Today, all pictures | Today, sure enough to drive by it (every 4th) |
 | --- | --- | --- | --- | --- |
-| 4 | 70% | 88% | 88% | 99% |
-| 5 | 67% | 94% | 95% | 99% |
-| 6 | 80% | 99% | 98% | 100% |
-| 7 | 67% | 99% | 100% | 100% |
-| 8 | 63% | 98% | 97% | 100% |
+| 4 | 70% | 88% | 90% | 88% |
+| 5 | 67% | 95% | 98% | 96% |
+| 6 | 80% | 98% | 99% | 97% |
+| 7 | 67% | 100% | 99% | 99% |
+| 8 | 63% | 97% | 99% | 99% |
 
-"Found" is not the same as "right". So we also measured how far the middle of the road is from the dashes. In the
-worst tenth of the pictures it was over 9 to 11.5 cm, which is the wrong side of a border. Now it is
-3.1 to 4.1 cm. The typical distance fell from 2.2 to 4.9 cm, to 1.3 to 2.2 cm. In video 4 the car lies on
-its side at the end, where there is no road to find.
+"Found" is not the same as "right". On 26 December we also measured how far the middle of the road is from the dashes. In the
+worst tenth of the pictures it was over 9 to 11.5 cm before the fix, which is the wrong side of a border, and 3.1 to 4.1 cm
+after it. In video 4 the car lies on its side at the end, where there is no road to find.
 
-Time to decide: about 20 ms for a picture of full size, 33 ms for the slowest 5%, on a cloud machine. A new picture
-comes every 40 ms.
+Time to decide, on pictures of our own drives in full size: about 20 ms, and in 95% of the pictures under 27 ms, on a cloud
+machine. A new picture comes every 40 ms, or 55 ms in our drives.
 
 ## Video that is cut, and learning the track
 
 Our real video freezes now and then. The old program sent nothing while it waited for a picture, so the car
 stopped after 0.15 s, and after 0.3 s a person had to press G. Now it goes on by memory. Simulator, 40 s, circle
-20 cm, half resolution, 10 to 13 random cuts of 0.2 to 0.9 s (`tools.sim_race --cuts`), in laps a minute:
+20 cm, half resolution, 10 to 13 random cuts of 0.2 to 0.9 s (`tools.sim_race --cuts`), in laps a minute. The first line has
+no cuts:
 
-| Cuts | Old, 50% | New, 50% | Old, 70% | New, 70% |
+| Seed of the cuts | Old, 50% | New, 50% | Old, 70% | New, 70% |
 | --- | --- | --- | --- | --- |
-| 0 | 3.94 | 4.33 | 4.99, 1 exit | 5.40, 1 exit |
-| 1 | 3.45, 2 exits | 4.27 | 0.51, got lost | 5.40 |
-| 2 | 3.95 | 4.33 | 4.67, 2 exits | 5.27, 2 exits |
-| 3 | 4.01 | 4.33, 1 exit | 3.76, 5 exits | 5.53 |
+| no cuts | 3.94 | 4.45 | 4.99, 1 exit | 5.66 |
+| 1 | 3.45, 2 exits | 3.69, 2 exits | 0.51, got lost | 5.31 |
+| 2 | 3.95 | 4.32 | 4.67, 2 exits | 4.67, 1 exit |
+| 3 | 4.01 | 4.27, 1 exit | 3.76, 5 exits | 5.40 |
 | Times a person pressed G | 8 to 12 | **0** | 8 to 12 | **0** |
 
-In real time through the real link code, 60%, 44 s: 13 cuts, 3.3 laps, none of them stopped the car, 7 pictures
-over the line. At 60% some other random cuts were worse, with up to 3 exits in 45 s: a cut in a U-turn still hurts.
+A cut in the middle of a U-turn still hurts: the car drives on by memory, and the memory of its own motion is not exact.
 
 **What learning gives.** Without cuts a lap at 80% is hardly faster after learning (about 9.6 instead of 9.8 s),
 because at this speed the camera already sees far enough. Its use is during cuts: with the same cuts it was mostly as
-good or a little better than without it.
+good or a little better than without it (26 December).
 
 **Speed measured from the dashes.** The settings say 47 cm/s. A simulated car of 35, 60 and 75 cm/s was measured as
 0.74, 1.28 and 1.60 of that (true: 0.74, 1.28, 1.60).
 
-The one-minute runs at full resolution were repeated with the new driver, no exits: 60% 5.33 and 5.29 laps, 80%
-6.18 and 6.17 (forward and reversed).
-
-## Our own car, and the simulator with the same settings
+## Our own car
 
 The recorded race of 27 December ([race 1](../races/real-car-1)): white board, 40%, 5 laps in the first minute, laps of 10.0
 to 12.7 s.
 
-The simulator with the settings of that race (`configs/real.yaml`), and a car that does 85 cm/s at 100% and has a
-delay of 0.23 s. 25 s from standing still (too short to see rare mistakes):
+The simulator with everything that we measured on that car ([how](../real-car.md)): camera, turning circles, delay, 18 pictures
+a second. 60 s from standing still, clockwise. Repeat it: `python -m tools.sim_race --our-car --track white_1 --speed 40`.
 
-| Track | Speed limit | True circle | Laps | Lane exits | Backed up |
+| Board | Speed limit | Laps in 60 s | Typical lap | Lane exits | Backed up |
 | --- | --- | --- | --- | --- | --- |
-| `white_1` | 40% | 20 cm | 2.04 | 0 | 0 |
-| `white_1` | 40% | 23 cm | 2.00 | 0 | 0 |
-| `white_1` | 50% | 20 cm | 2.15 | 0 | 0 |
-| `pink_1` | 40% | 20 cm | 2.05, reversed 2.07 | 0 | 0 |
-| `pink_1` | 50% | 20 cm | 2.17 | 0 | 0 |
-| `pink_1` | 40% | 23 cm | 0.55, reversed 0.55 | 1, reversed 4 | 6, reversed 4 |
+| `white_1`, our white board | 40% | 4.83 | 12.4 s | 0 | 0 |
+| `white_1` | 50% | 5.37 | 11.0 s | 0 | 0 |
+| `pink_2`, our pink board | 40% | 6.06 | 9.8 s | 0 | 0 |
+| `pink_2` | 50% | 6.70 | 8.8 s | 0 | 0 |
+| `pink_1`, two tight U-turns | 40% | 1.37, reversed 1.59 | 27 to 28 s | 12, reversed 11 | 9, reversed 10 |
 
-About 12 s a lap on the white board, like the real car. So the simulator is now a fair guide for speed.
-The car believes it turns in a circle of 21 cm. If the real one needs 23 cm, the white board still works
-and `pink_1` does not.
+The car turns more sharply to the right, so it drives clockwise. On `pink_2` the other way around it made 2.7 laps a
+minute and left the lane 8 times in 25 s. A full battery makes the car faster than the speed limit says: with 95 cm/s at 100%
+instead of 70 it left the lane once on `pink_2` at 40%.
 
-**Why 21 cm.** We first believed 26 cm, and the wheel of the real car swung from side to side on a straight, more each time.
-In the simulator the same happens when the car turns more sharply than believed. With 21 cm it stopped, in the
-simulator and in the next real race.
+## Why the car corrected itself for no reason
 
-The road finder of this version on the five course videos, every 4th picture (1,319): found in 88%, 94%, 99%, 100% and
-98%. As good as in the table above.
+On 27 December the car drove well for a while, but often it stopped and backed up in the middle of the road. In four recorded
+drives it stopped 78 times, and most of these times it was inside the road. The [camera angle](../real-car.md) in the settings was
+wrong, so the car believed that it had left the road.
+
+**The same pictures, the new driver.** All pictures of these drives were given to today's driver, one by one:
+
+| Drive | Board | Stops in the real drive | Places where today's driver would stop |
+| --- | --- | --- | --- |
+| race 1 | white | 9 | 3, all after the car had left the road at the end |
+| A | white | 9 | 2 |
+| C | white | 18 | 1 |
+| B | pink | 42, and twice `lost` | 5 |
+
+We looked at these 11 places. In 7 the car really was outside the road. In 3 the old driver had just backed up, and in 1 the
+video had jumped. The pictures stay the same whatever the driver decides, so this shows what it sees, not where it would go.
+
+**What it sees.** On 3,469 of the 15,798 pictures of these drives, spread over all of them, before and after:
+
+| | race 1 | A | C | B, pink |
+| --- | --- | --- | --- | --- |
+| Not sure enough to drive by the road | 22% → 1.8% | 18% → 1.6% | 35% → 0.7% | 34% → 4.0% |
+| Yellow line more than 1.5 cm beside the dashes | 1.6% → 0 | 1.7% → 0 | 3.3% → 0 | 6.4% → 0 |
+
+**In the simulator, with the measured camera and car**, 40%, 25 s:
+
+| Board | Before: laps a minute | Exits | Stops | Now: laps a minute | Exits | Stops |
+| --- | --- | --- | --- | --- | --- | --- |
+| `white_1` | 4.4 | 1 | 2 | 4.6 to 4.8 | 0 | 0 |
+| `pink_2` | 1.6 | 1 | 7 | 6.0 | 0 | 0 |
+
+**On the real car the new version was not driven yet.** That is the next thing to do.

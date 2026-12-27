@@ -1,6 +1,6 @@
 # Software Requirements Specification: The Amazing Race (Ex4)
 
-Version 1.0, 26 December 2026. Liel Avidor, Ron Perelman.
+Version 1.1, 27 December 2026. Liel Avidor, Ron Perelman.
 
 ## 1. Purpose and scope
 
@@ -55,7 +55,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | --- | --- | --- | --- |
 | NFR-1 | Pass mark | 1 lap in 60 s, no lane exit | simulator: met. Real car: met, first lap 10.8 s ([race 1](races/real-car-1)) |
 | NFR-2 | Race goal | 5 laps in 60 s, no lane exit | simulator: 6.1. Real car: 5, no exit seen, one time it backed up ([race 1](races/real-car-1)) |
-| NFR-3 | Decide before the next picture | under 40 ms | about 20 ms, 33 ms for the slowest 5%, in our cloud test machine; measure on the laptop |
+| NFR-3 | Decide before the next picture | under 40 ms | about 20 ms, and under 27 ms in 95% of the pictures, on pictures of our own drives, on a cloud machine. Not measured on the laptop |
 | NFR-4 | No new picture: slow down, then stop | after 0.3 s, and 1 s | `test_car` |
 | NFR-5 | The program hangs: stop | within 0.35 s | `test_car` |
 | NFR-6 | A person can always stop the car | one key, or one button on every screen | `test_car`, `test_dashboard` |
@@ -75,7 +75,8 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 
 | Risk | What we do |
 | --- | --- |
-| The car turns too wide for the U-turns. On `pink_1` no line exists for a circle over about 27 cm | measure each car, choose the one that turns tighter; backing up as a last resort |
+| The car turns too wide for the U-turns. On `pink_1` no line exists for a circle over about 27 cm, and our car needs 27.5 and 39 cm | choose the car that turns tighter; drive in the direction where most bends go to its better side; backing up as a last resort |
+| The camera of another car looks a little higher or lower. Two degrees are enough to leave the road | `tools.camera_angle` measures it from a recording |
 | Video freezes | UDP instead of TCP; drive on by memory for up to 1 s; `tools.video_check` |
 | The delay is longer than believed | `tools.car latency` measures it |
 | The light in class is different | dark lines are compared with the floor next to them, not with a fixed gray |
