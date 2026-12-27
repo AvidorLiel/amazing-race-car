@@ -14,7 +14,7 @@ import numpy as np
 import yaml
 
 from src.car.start_power import StartPower
-from src.core.config import build_section
+from src.core.config import build_section, real_settings
 from src.core.types import WHEEL_STRAIGHT
 
 # Format from the course starter code: byte 9 steering, 10 throttle, 14 = XOR of bytes 9-11.
@@ -69,8 +69,7 @@ class LinkConfig:
 
 
 def load_link_config(path: str | Path) -> LinkConfig:
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    return build_section(LinkConfig, "link", raw.get("link"))
+    return build_section(LinkConfig, "link", real_settings(path).get("link"))
 
 
 def throttle_byte(config: LinkConfig, speed_pct: float, extra: int = 0) -> int:

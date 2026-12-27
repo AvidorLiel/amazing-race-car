@@ -58,6 +58,11 @@ this picture, moved by what the car drove, must lie on the lines of the picture 
 distance and keeps the one that fits best. When only straight borders are in view, every distance fits, and then it keeps
 its last answer. This corrects `max_speed_cm_s`, so a car that is faster than its settings still brakes in time.
 
+**Calibration** (`tools/calibrate.py`). The same idea after the drive, with more time: how far did the car drive and turn between
+every two pictures? Then we give the commands of that drive to a simulated car, and look for the speed and the steering angles with
+which it drives the same way. On a drive that was also filmed from above it found 67 cm/s at 100% (the film: 65), 17.6 degrees to
+the left (18.3), 18.9 to the right (21.3) and 2.6 degrees to the right at 50% (3.0).
+
 **Late pictures.** The Wi-Fi holds pictures up, and then delivers them all together, the oldest first. The program knows only
 when a picture came, not when it was taken. So the first one after a gap shows the car where it was 0.1 s ago, and a driver
 that takes it for a new one believes that it left the road. After a gap of over 0.1 s the program waits 0.02 s more and

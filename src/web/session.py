@@ -15,7 +15,7 @@ from src.car.camera_stream import CameraStream, Capture, VideoLostError, open_ca
 from src.car.link import CarLink, LinkConfig, load_link_config, only_program
 from src.car.session import drive
 from src.control.lane_driver import LaneDriver
-from src.core.config import SimConfig, as_real_car, load_config
+from src.core.config import SimConfig, as_real_car, load_config, settings_files
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.track import load_track
 from src.web.board import TRACKS, Board, track_file
@@ -286,8 +286,8 @@ class CarSession:
 
     def _drive(self, rig: Rig, stream: CameraStream) -> None:
         """The ordinary driving loop, until the page chooses a tool or disconnects."""
-        configs = tuple(f for f in (SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG)
-                        if Path(f).exists())
+        configs = settings_files(f for f in (SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG)
+                                 if Path(f).exists())
         with CarLink(rig.config) as car_link:
             self._link = link = SafeLink(car_link, self.permit, self._limit)
             while not self._leaving.is_set() and not self._tool:

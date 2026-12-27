@@ -5,6 +5,7 @@ import csv
 import queue
 import shutil
 import threading
+from collections.abc import Iterable
 from dataclasses import astuple, dataclass, fields
 from datetime import datetime
 from pathlib import Path
@@ -37,7 +38,7 @@ class RunRecorder:
     wait: never drop, but wait for the disk. Only for tools that do not drive a real car.
     """
 
-    def __init__(self, folder: Path, fps: float, config_files: tuple[str, ...] = (),
+    def __init__(self, folder: Path, fps: float, config_files: Iterable[str] = (),
                  wait: bool = False) -> None:
         folder.mkdir(parents=True)
         for file in config_files:

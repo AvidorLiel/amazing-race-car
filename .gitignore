@@ -3,5 +3,7 @@ __pycache__/
 .pytest_cache/
 .coverage
 runs/
+# What tools.calibrate measured on the car of this computer
+configs/my_car.yaml
 # Raw videos: several exceed GitHub's 100 MB limit, and people are visible in them.
 /media/

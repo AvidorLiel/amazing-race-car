@@ -24,12 +24,23 @@ Charge the car first. If it drops off Wi-Fi, Windows quietly returns to another 
 in our recorded drives turns more sharply to the right, so it drives clockwise. If a car leaves the road
 in every tight bend, turn it around and drive the other way.
 
-Turning circle to steering angle: `angle = atan(2 * 4.0 / diameter_cm)`, in degrees. Put it in
-`max_steer_left_deg` and `max_steer_right_deg` in the `car` part of `configs/real.yaml`. 20 cm is about
-22 degrees. That part holds what differs between the real car and the simulated one.
+**Calibrate.** Two cars of the same model can differ a lot, and so can the battery. So after one drive of about half a minute,
+back on the ordinary Wi-Fi, run:
 
-**It swings from side to side on a straight?** Its wheels turn more than these two numbers say, so every correction is
-too strong. Raise both by 2 degrees and try again. If it turns too little in the bends, they are too high.
+```bash
+python -m tools.calibrate
+```
+
+It compares the pictures of the last drive with its commands, and prints how fast the car really drove, how far its wheels turn
+to each side, and what is straight. Enter saves these four numbers in `configs/my_car.yaml`. From then on they win over
+`configs/real.yaml` on this computer, in `tools.car` and on the site. Another car: drive, and calibrate again. To forget
+them, delete the file. How it works: [control-loop.md](control-loop.md).
+
+By hand: a circle of 20 cm is a steering angle of about 22 degrees, `angle = atan(2 * 4.0 / diameter_cm)`. The `car` part of
+`configs/real.yaml` holds what differs between the real car and the simulated one.
+
+**It swings from side to side on a straight?** Its wheels turn more than the settings say, so every correction is
+too strong. Calibrate. If it still swings, raise `gentle` in `configs/race.yaml` from 2 to 3.
 
 ## Power and delay
 
@@ -70,8 +81,8 @@ With the wrong angle everything looked about a quarter nearer than it is, and th
 seemed too close to the borders and were ignored, the yellow line jumped from side to side, and the car believed that
 it had left the road. The results before and after: [benchmark/race.md](benchmark/race.md).
 
-**The speed changes from drive to drive** with the same command, probably with the battery. So the settings hold the higher one,
-which is the safe side, and the car measures its own speed in the first two meters of every drive.
+**The speed changes from drive to drive** with the same command, probably with the battery. So the car measures its own speed in
+the first two meters of every drive.
 
 **Another car, or a camera that moved.** The same model can differ by degrees: in five videos of the course, from other cars,
 the camera looks 0.3 to 0.6 degrees down. One degree of error does no harm, two can. So measure it from the last drive. It

@@ -34,7 +34,7 @@ from src.car.link import (NO_THROTTLE, CarBusyError, CarLink, LinkConfig, load_l
 from src.car.start_power import small_floor
 from src.car.session import LiveWindow, drive
 from src.control.lane_driver import LaneDriver
-from src.core.config import as_real_car, load_config
+from src.core.config import MY_CAR, CarConfig, as_real_car, load_config, settings_files
 from src.core.types import WHEEL_STRAIGHT
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.simulator import Simulator
@@ -311,7 +311,8 @@ def main() -> None:
         if args.what == "latency":
             report_latency(measure_latency(link, stream, args.speed))
             return
-        configs = (SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG, RECOVERY_CONFIG)
+        configs = settings_files((SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG, RECOVERY_CONFIG))
+        print(which_car(sim.car, config))
         with RunRecorder(new_run_folder(), config.fps, configs) as recorder:
             cuts = drive(stream, link, LiveWindow("Car"), recorder,
                          make_driver if by_camera else None, config.video_timeout_s, config.resume_s)
@@ -324,6 +325,14 @@ def main() -> None:
             print(f"{recorder.dropped} frames were not saved: the disk was too slow")
         if recorder.error:
             print(f"recording failed: {recorder.error}")
+
+
+def which_car(car: CarConfig, link: LinkConfig) -> str:
+    measured = Path(LINK_CONFIG).with_name(MY_CAR).exists()
+    source = "measured by tools.calibrate" if measured else f"from {LINK_CONFIG}"
+    return (f"This car: {car.max_speed_cm_s:.0f} cm/s at 100%, wheels {car.max_steer_left_deg:.0f} degrees "
+            f"to the left and {car.max_steer_right_deg:.0f} to the right, straight at byte "
+            f"{link.steer_center_byte} ({source})")
 
 
 def report_latency(delays_s: list[float]) -> None:

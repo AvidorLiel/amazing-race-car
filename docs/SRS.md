@@ -80,6 +80,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | Risk | What we do |
 | --- | --- |
 | The car turns too wide for the U-turns. On `pink_1` no line exists for a circle over about 27 cm, and our car needs 27.5 and 39 cm | choose the car that turns tighter; drive in the direction where most bends go to its better side; backing up as a last resort |
+| Another car is faster, or turns more to one side | `tools.calibrate` measures it from a recording |
 | The camera of another car looks a little higher or lower. Two degrees are enough to leave the road | `tools.camera_angle` measures it from a recording |
 | Video freezes | UDP instead of TCP; drive on by memory for up to 1 s; `tools.video_check` |
 | Pictures come late, all together | after a gap take the newest one, not the first; `tools.sim_race --late` tests it |

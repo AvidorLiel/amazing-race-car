@@ -28,6 +28,7 @@ If pip reports an SSL certificate error, add `--use-feature=truststore`.
 | `-m tools.measure_sheet photo.jpg --size 70 100` | Measure a sheet from a phone photo |
 | `-m tools.calibrate_camera board.mp4 --square 2.5` | Lens settings from a chessboard video |
 | `-m tools.camera_angle` | How far up or down the camera looks, from the last recorded drive |
+| `-m tools.calibrate` | How fast the car is and how far its wheels turn, from the last recorded drive |
 | `-m pytest` | Run the tests |
 
 Add `--reverse` to `drive` or `measure_sim` for the other driving direction.

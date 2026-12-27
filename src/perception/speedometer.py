@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from collections import deque
+from collections.abc import Callable
 
 import cv2
 import numpy as np
@@ -26,10 +27,13 @@ DRIVEN_CM = np.arange(-1.0, 7.6, 0.5)      # what a car can drive between two pi
 MOST_BACK_CM_S = 20.0                      # our car never backed up faster than this
 TURNED = np.radians([-6, -3, 0, 3, 6])     # more or less than the driver thinks
 FINER = ((0.2, 1.0), (0.1, 0.4))           # then smaller steps around the best one: cm, degrees
+ANY_CM = np.arange(-0.5, 8.0, 0.5)         # the same without a guess of the driver
+ANY_TURN = np.radians(np.arange(-14, 14.1, 2))
 FAR_OFF_CM = 0.8                           # a point further than this from every line is just wrong
 FITS_CM = 0.25                             # the mean distance of the points when the answer is good
 CLEARLY_CM = 0.06                          # an answer must fit that much better than
 OTHER_ANSWER_CM = 1.2                      # any other one further than this from it
+OTHER_TURN = math.radians(5)
 SURPRISE = 0.01                            # dashes look alike, so prefer a little what is expected
 MAX_WAIT_S = 0.2                           # between two pictures
 TOO_SHORT_CM = 0.05                        # the car stands, or almost
@@ -99,26 +103,11 @@ def motion_between(before: np.ndarray, lines: np.ndarray, guess_cm: float, turne
     before: distances() of the picture before. lines: the ones of this picture.
     guess_cm, turned: what the driver thinks. The turn is in radians. possible: the cm to try.
     """
-    rows, columns = np.nonzero(lines)
-    if len(rows) < MIN_POINTS:
+    if (points := _some_of(lines, POINTS)) is None:
         return None
-    pick = np.linspace(0, len(rows) - 1, min(POINTS, len(rows))).astype(int)
-    ahead = FAR_CM - rows[pick] * SHRINK / PX_PER_CM
-    right = columns[pick] * SHRINK / PX_PER_CM - HALF_WIDTH_CM
 
     def misfit(driven: np.ndarray, turn: np.ndarray) -> np.ndarray:
-        """The mean distance from the lines before, for each way to drive. A car drives an arc."""
-        cos, sin = np.cos(turn)[:, None], np.sin(turn)[:, None]
-        x = (driven * np.cos(turn / 2))[:, None] + ahead * cos - right * sin
-        y = (driven * np.sin(turn / 2))[:, None] + ahead * sin + right * cos
-        row = np.rint((FAR_CM - x) * PX_PER_CM / SHRINK).astype(int)
-        column = np.rint((y + HALF_WIDTH_CM) * PX_PER_CM / SHRINK).astype(int)
-        inside = (row >= 0) & (row < before.shape[0]) & (column >= 0) & (column < before.shape[1])
-        away = np.where(inside, before[np.where(inside, row, 0), np.where(inside, column, 0)], np.nan)
-        known = np.isfinite(away)
-        mean = np.where(known, away, 0).sum(1) / np.maximum(known.sum(1), 1)
-        return np.where(known.sum(1) > len(pick) / 2, mean, FAR_OFF_CM) \
-            + SURPRISE * np.abs(driven - guess_cm)
+        return _misfit(before, points, driven, turn) + SURPRISE * np.abs(driven - guess_cm)
 
     driven, turn = _every_pair(possible, turned + TURNED)
     fits = misfit(driven, turn)
@@ -126,13 +115,66 @@ def motion_between(before: np.ndarray, lines: np.ndarray, guess_cm: float, turne
     others = fits[np.abs(driven - driven[best]) > OTHER_ANSWER_CM]
     if others.min(initial=math.inf) < fits[best] + CLEARLY_CM:
         return None                # only lines along the road are in view: they look the same everywhere
+    cm, _, fit = _finer(misfit, driven[best], turn[best])
+    return cm if fit < FITS_CM else None
+
+
+def arc_between(before: np.ndarray, lines: np.ndarray) -> tuple[float, float]:
+    """How far the car drove between two pictures and how much it turned, in cm and radians, without any
+    guess. Slower than motion_between. Not a number: not clear. On a straight only the turn is clear."""
+    if (points := _some_of(lines, 2 * POINTS)) is None:
+        return math.nan, math.nan
+
+    def misfit(driven: np.ndarray, turn: np.ndarray) -> np.ndarray:
+        return _misfit(before, points, driven, turn)
+
+    driven, turn = _every_pair(ANY_CM, ANY_TURN)
+    fits = misfit(driven, turn)
+    best = fits.argmin()
+    clear = [fits[np.abs(tried - tried[best]) > far].min() > fits[best] + CLEARLY_CM
+             for tried, far in ((driven, OTHER_ANSWER_CM), (turn, OTHER_TURN))]
+    cm, turned, fit = _finer(misfit, driven[best], turn[best])
+    if fit > FITS_CM:
+        return math.nan, math.nan
+    return cm if clear[0] else math.nan, turned if clear[1] else math.nan
+
+
+def _some_of(lines: np.ndarray, count: int) -> tuple[np.ndarray, np.ndarray] | None:
+    """Places on the lines, evenly picked: cm ahead and cm to the right."""
+    rows, columns = np.nonzero(lines)
+    if len(rows) < MIN_POINTS:
+        return None
+    pick = np.linspace(0, len(rows) - 1, min(count, len(rows))).astype(int)
+    return (FAR_CM - rows[pick] * SHRINK / PX_PER_CM,
+            columns[pick] * SHRINK / PX_PER_CM - HALF_WIDTH_CM)
+
+
+def _misfit(before: np.ndarray, points: tuple[np.ndarray, np.ndarray], driven: np.ndarray,
+            turn: np.ndarray) -> np.ndarray:
+    """The mean distance from the lines before, for each way to drive. A car drives an arc."""
+    ahead, right = points
+    cos, sin = np.cos(turn)[:, None], np.sin(turn)[:, None]
+    x = (driven * np.cos(turn / 2))[:, None] + ahead * cos - right * sin
+    y = (driven * np.sin(turn / 2))[:, None] + ahead * sin + right * cos
+    row = np.rint((FAR_CM - x) * PX_PER_CM / SHRINK).astype(int)
+    column = np.rint((y + HALF_WIDTH_CM) * PX_PER_CM / SHRINK).astype(int)
+    inside = (row >= 0) & (row < before.shape[0]) & (column >= 0) & (column < before.shape[1])
+    away = np.where(inside, before[np.where(inside, row, 0), np.where(inside, column, 0)], np.nan)
+    known = np.isfinite(away)
+    mean = np.where(known, away, 0).sum(1) / np.maximum(known.sum(1), 1)
+    return np.where(known.sum(1) > len(ahead) / 2, mean, FAR_OFF_CM)
+
+
+def _finer(misfit: Callable[[np.ndarray, np.ndarray], np.ndarray], cm: float,
+           turn: float) -> tuple[float, float, float]:
+    """The best answer near this one, and how well it fits."""
     for step_cm, step_deg in FINER:
         steps = np.arange(-2, 3)
-        driven, turn = _every_pair(driven[best] + step_cm * steps,
-                                   turn[best] + math.radians(step_deg) * steps)
-        fits = misfit(driven, turn)
+        driven, turns = _every_pair(cm + step_cm * steps, turn + math.radians(step_deg) * steps)
+        fits = misfit(driven, turns)
         best = fits.argmin()
-    return float(driven[best]) if fits[best] < FITS_CM else None
+        cm, turn = driven[best], turns[best]
+    return float(cm), float(turn), float(fits[best])
 
 
 def _every_pair(first: np.ndarray, second: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
