@@ -32,6 +32,7 @@ TRAIL_STEP_CM, TRAIL_CM = 1.0, 45.0  # how the way we came is remembered
 BACK_AIM_CM = 7.0                    # when backing up, steer to a point of it this far behind
 BEHIND_CM, MIN_AHEAD_CM = 3, 5         # which known road to compare a new one to
 KEEP_ROAD_CM = 30.0                  # known road to remember behind the car
+MAX_BACK_TO_NOSE_CM = 8.0           # a road that starts farther ahead says little about here
 STILL_CM_S = 2.0
 EASY_WHEEL = (12.0, 88.0)           # a goal that needs more than this is too hard to reach
 
@@ -209,8 +210,12 @@ class Recovery:
         self._phase, self._since_s = phase, time_s
 
     def is_outside(self) -> bool:
-        """Is a front corner or the back of the car over the edge of the road?"""
-        if len(self._path) < 2:
+        """Is a front corner or the back of the car over the edge of the road?
+
+        The road beside the car is out of view, so this is by memory. But the memory depends on a
+        guess of how the car moved, so what the camera sees right in front of the car wins.
+        """
+        if len(self._path) < 2 or self._sees_itself_inside():
             return False
         car, road = self._car, _densify(self._path)
         nose = car.wheelbase_cm + (car.length_cm - car.wheelbase_cm) / 2
@@ -219,6 +224,18 @@ class Recovery:
         distance = np.linalg.norm(corners[:, None] - road[None], axis=2)
         too_far = distance.min(1) > self._config.lane_width_cm / 2
         return bool((_is_beside(distance) & too_far).any())
+
+    def _sees_itself_inside(self) -> bool:
+        """Does the road seen in this picture, drawn straight back, lead to the nose of the car?"""
+        road, car = self.estimate.path, self._car
+        if len(road) < 2 or self.estimate.confidence < self._config.min_confidence:
+            return False
+        ahead = road[min(3, len(road) - 1)] - road[0]
+        back_cm = road[0][0] - car.wheelbase_cm - (car.length_cm - car.wheelbase_cm) / 2
+        if ahead[0] <= abs(ahead[1]) or back_cm > MAX_BACK_TO_NOSE_CM:
+            return False
+        side_cm = road[0][1] - ahead[1] / ahead[0] * back_cm
+        return bool(abs(side_cm) + car.width_cm / 2 < self._config.lane_width_cm / 2)
 
     def _can_go_on(self, time_s: float, wheel: float) -> bool:
         return self.goal is not None and not self.is_outside() and self._is_aligned(time_s, wheel)
