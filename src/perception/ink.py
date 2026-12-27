@@ -10,6 +10,9 @@ Pencil differs from marker in two ways: it is lighter, and it is thinner. So eve
 Two thresholds (hysteresis, as in the Canny edge detector). A pixel that is dark and has enough ink is a line
 for sure. A pixel that is only a little dark counts just right next to a sure one: that is the soft edge of a
 marker line. So pencil is dropped, also where it touches marker and would join two dashes into one long line.
+
+The board shines. A window or a lamp in front of the car makes bright stripes on it, and the board between two
+stripes looks like a line. So first of all, what is brighter than the board is cut down to its brightness.
 """
 from __future__ import annotations
 
@@ -26,12 +29,15 @@ LOW_DARKNESS = 0.2             # for a pixel next to a sure one
 EDGE_PX = 3                    # how far from the sure pixel that may be
 MIN_CONTRAST = 18              # gray levels. Less than this is camera noise
 DARKEST_SHEET = 40             # on a darker one, darkness would be mostly noise
+NOT_GLARE = 0.75               # share of the picture that is at most as bright as the board
+GLARE = 1.3                    # brighter than that, times this, is cut off. Then the board beside a bright stripe
+                               # is at most 0.23 dark: too little for a sure pixel at any distance
 
 
 def find_ink(flat: np.ndarray, visible: np.ndarray, min_ink: float = MIN_INK,
              light_lines: bool = False) -> np.ndarray:
     """1 where there is a thin line, else 0. light_lines: look for light ones on a dark sheet."""
-    gray = cv2.cvtColor(flat, cv2.COLOR_BGR2GRAY)
+    gray = cv2.cvtColor(flat if light_lines else without_glare(flat, visible), cv2.COLOR_BGR2GRAY)
     sheet = _without_lines(gray, visible, light_lines)
     contrast = cv2.subtract(gray, sheet) if light_lines else cv2.subtract(sheet, gray)
     brighter = gray if light_lines else sheet
@@ -42,6 +48,12 @@ def find_ink(flat: np.ndarray, visible: np.ndarray, min_ink: float = MIN_INK,
     sure = (darkness > np.interp(ahead_cm, FADE_CM, SURE_DARKNESS)[:, None]) & (ink > min_ink)
     reach = np.ones((2 * EDGE_PX + 1, 2 * EDGE_PX + 1), np.uint8)
     return cv2.dilate(sure.astype(np.uint8), reach) & (darkness > LOW_DARKNESS).astype(np.uint8)
+
+
+def without_glare(flat: np.ndarray, visible: np.ndarray, most: float = GLARE) -> np.ndarray:
+    """Nothing is more than most times as bright as the board."""
+    board = np.quantile(flat[::4, ::4][visible[::4, ::4]], NOT_GLARE, axis=0)
+    return np.minimum(flat, most * board).astype(np.uint8)
 
 
 def _without_lines(gray: np.ndarray, visible: np.ndarray, light_lines: bool) -> np.ndarray:

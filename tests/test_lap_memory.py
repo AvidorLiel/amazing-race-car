@@ -114,35 +114,3 @@ def test_without_pictures_the_car_slows_down_and_never_backs_up(track):
     assert fast > 15
     assert min(speeds) == 0                 # the known road ends
     assert max(speeds[10:]) <= 30
-
-
-def test_without_pictures_the_car_stops_before_it_leaves_the_road(track):
-    """27 December, in class: every third picture was broken, and the car drove off the board blind."""
-    config = believed_config(20, 20)
-    sim, driver = Simulator(config, track), build_driver("race", config, 40, HeldButtons())
-    for _ in range(50):
-        sim.send(*driver.decide(*sim.read()))
-    speeds = [driver.coast(driver._motion.time_s + 0.04)[1] for _ in range(24)]
-    assert speeds[4] > 0                    # a late picture is no reason to stop
-    assert max(speeds[10:]) == 0            # 0.4 s
-
-
-def test_after_such_a_stop_old_pictures_do_not_steer(track):
-    """What waited on the way comes first, and it still shows the car driving."""
-    config = believed_config(20, 20)
-    sim, driver = Simulator(config, track), build_driver("race", config, 40, HeldButtons())
-    for _ in range(50):
-        sim.send(*driver.decide(*sim.read()))
-    held_up = []
-    for _ in range(12):
-        held_up.append(sim.read()[1])
-        sim.send(*driver.coast(driver._motion.time_s + 0.04))
-
-    def speed_for(picture):
-        command = driver.decide(driver._motion.time_s + 0.04, picture)
-        sim.send(*command)
-        return command[1]
-
-    assert max(speed_for(picture) for picture in held_up) == 0
-    speeds = [speed_for(sim.read()[1]) for _ in range(60)]
-    assert speeds[0] == 0 and speeds[-1] > 0  # it stands, the pictures are new: drive on

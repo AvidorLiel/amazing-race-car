@@ -25,7 +25,6 @@ from src.core.types import WHEEL_STRAIGHT, Pose
 from src.perception.lane import LaneEstimate
 from src.perception.road import RoadSegmenter
 from src.perception.speedometer import Speedometer
-from src.perception.still import STANDING, change, small_floor
 from src.planning.lap_memory import LapMemory
 from src.planning.speed_profile import RaceConfig, plan_speed, speed_at
 from src.sim.car import CarModel
@@ -39,7 +38,6 @@ MAX_DISAGREED = 3              # pictures in a row
 JOIN_TOLERANCE_CM = 1.5        # between the road seen now and the road seen before
 JOIN_POINTS = 6                # they are joined at one of the last points of the road seen now
 MAX_KINK = math.radians(45)    # where the two meet
-STILL_S, MOST_WAIT_S = 0.1, 3.0  # after a stop without pictures: see _stands
 
 # Searching for the line
 STEP_CM = 2.0
@@ -81,9 +79,6 @@ class RaceDriver(LaneDriver):
         self.plan = SpeedPlan()
         self._line: np.ndarray | None = None  # where the car wants to drive, on the floor
         self._blind_since_s: float | None = None
-        self._stopped_blind = False
-        self._floor: np.ndarray | None = None
-        self._still_since_s = 0.0
         self.lap = LapMemory()
         self._settings, self.speedometer = car, Speedometer()
         self._sure_cm = race.trusted_ahead_cm
@@ -100,19 +95,8 @@ class RaceDriver(LaneDriver):
         return super().coast(time_s)
 
     def decide(self, time_s: float, frame: np.ndarray) -> tuple[float, float]:
-        if self._stopped_blind and not self._stands(time_s, frame):
-            return self.coast(time_s)
-        self._blind_since_s, self._stopped_blind, self._floor = None, False, None
+        self._blind_since_s = None
         return super().decide(time_s, frame)
-
-    def _stands(self, time_s: float, frame: np.ndarray) -> bool:
-        """After a stop without pictures, those that waited on the way come first. The car was told to
-        stop, so as long as they still show it moving they show the past, and steering by them is wrong.
-        """
-        before, self._floor = self._floor, small_floor(frame)
-        if before is None or change(before, self._floor) > STANDING:
-            self._still_since_s = time_s
-        return time_s - self._still_since_s >= STILL_S or time_s - self._blind_since_s > MOST_WAIT_S
 
     def _along_road(self, start: np.ndarray, end: np.ndarray) -> float:
         """How far along the middle of the road, in cm. The car itself may cut or swing wide."""
@@ -234,11 +218,9 @@ class RaceDriver(LaneDriver):
         path = np.column_stack([ahead @ here.forward(), ahead @ here.right()])
         self.plan = plan_speed(path, self._motion.speed_cm_s, self._car, self._race)
         speed = min(self.plan.target_pct, self._config.speed_pct)
-        blind_s = 0.0 if self._blind_since_s is None else time_s - self._blind_since_s
-        if blind_s > self._race.blind_full_speed_s:
+        if self._blind_since_s is not None \
+                and time_s - self._blind_since_s > self._race.blind_full_speed_s:
             speed = min(speed, self._race.blind_pct)
-        if blind_s > self._race.blind_stop_s:
-            speed, self._stopped_blind = 0.0, True
         return wheel, speed
 
     def _choose_goal(self, time_s: float) -> np.ndarray | None:

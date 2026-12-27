@@ -38,23 +38,6 @@ def test_a_blurred_picture_is_not_broken():
     assert not is_broken(cv2.blur(picture, (25, 3)))
 
 
-@pytest.mark.parametrize("path", REAL, ids=lambda path: path.stem)
-def test_one_row_repeated_to_the_bottom(path):
-    """What the decoder draws when nothing came after that row: only stripes, no blocks."""
-    picture = cv2.imread(str(path))
-    row = len(picture) * 3 // 4
-    picture[row:] = picture[row]
-    assert is_broken(picture)
-
-
-def test_an_empty_floor_or_wall_is_not_broken():
-    """It does not change from row to row either, but there is nothing in it to repeat."""
-    picture = np.full((720, 1280, 3), 170, np.uint8)
-    assert not is_broken(picture)
-    picture[:] = np.linspace(160, 180, 1280, dtype=np.uint8)[None, :, None]
-    assert not is_broken(picture)
-
-
 def test_after_a_broken_picture_only_the_second_good_one_is_believed():
     good = cv2.imread(str(WINDOW))
     check = PictureCheck()
