@@ -130,8 +130,8 @@ class RaceDriver(LaneDriver):
 
     def _measure_speed(self) -> None:
         """Without speeds measured by a person, correct max_speed_cm_s while driving."""
-        changed = self.speedometer.see(self._motion.time_s, self.segmenter.dashes,
-                                       self._motion.pose)
+        changed = self.speedometer.see(self._motion.time_s, self.segmenter.ink,
+                                       self.segmenter.floor, self._motion.pose)
         if changed and not self._race.measured_speeds:
             top_cm_s = self._settings.max_speed_cm_s * self.speedometer.share
             self._car = replace(self._car, max_speed_cm_s=top_cm_s)

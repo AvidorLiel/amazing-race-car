@@ -1,80 +1,123 @@
-"""Measures the car's real speed from the dashes that pass under the camera.
+"""Measures how fast the car really drives, from its pictures.
 
-Between two pictures a dash comes nearer by exactly as much as the car drove. Comparing that to
-the driver's own guess tells how much faster or slower this car is than its settings say.
+The same command drives a car almost twice as fast with a full battery as with a tired one. A driver that does
+not know it turns too late. The lines on the sheet do not move, so they tell: the lines of this picture, moved
+by what the car drove, must lie on the lines of the picture before. We try every distance that is possible and
+keep the one that fits best. Then we compare the last lap with the driver's own guess of its motion.
 """
 from __future__ import annotations
 
 import math
 from collections import deque
 
+import cv2
 import numpy as np
 
 from src.core.types import Pose
-from src.perception.lane import Dash
+from src.perception.bev import FAR_CM, HALF_WIDTH_CM, PX_PER_CM
 
-ENOUGH_CM = 12.0               # of driving, before the answer is corrected
-FIRST_TRUST, LAST_TRUST = 0.8, 0.12  # how much of each correction to take: less every time
-STRAIGHT = 0.94                # cosine: only dashes that lie along the car, about 20 degrees
-MAX_BEND = 0.03                # radians per cm: only where the car drives almost straight
-STEADY_PICTURES, STEADY = 8, 0.2  # compare only at a steady speed. While it changes, a delay
-                                  # that is longer than believed looks like a slower car
-SETTINGS_ARE_FINE = 0.05       # a smaller difference is within the error of this measurement
-LIMITS = (0.5, 2.0)            # a car is not further off its settings than this
-MAX_WAIT_S = 0.07              # only pictures right after each other: dashes look alike
-MIN_MOVE_CM = 0.4
-NEAR_CM, SIDE_CM, SAME_LENGTH_CM = 1.9, 0.8, 0.3  # is it the same dash?
+SHRINK = 2                                 # half the resolution is exact enough, and quick
+POINTS = 150                               # of the lines are compared
+MIN_POINTS = 60
+DRIVEN_CM = np.arange(-1.0, 7.6, 0.5)      # what a car can drive between two pictures
+TURNED = np.radians([-6, -3, 0, 3, 6])     # more or less than the driver thinks
+FINER = ((0.2, 1.0), (0.1, 0.4))           # then smaller steps around the best one: cm, degrees
+FAR_OFF_CM = 0.8                           # a point further than this from every line is just wrong
+FITS_CM = 0.25                             # the mean distance of the points when the answer is good
+CLEARLY_CM = 0.06                          # an answer must fit that much better than
+OTHER_ANSWER_CM = 1.2                      # any other one further than this from it
+SURPRISE = 0.01                            # dashes look alike, so prefer a little what is expected
+MAX_WAIT_S = 0.2                           # between two pictures
+STANDS_CM = 0.25                           # less than this is a car that did not start yet
+LAST_CM = 300.0                            # of driving are compared, about a lap
+FIRST_CM = 15.0                            # that many are taken as if the settings were right
+SETTINGS_ARE_FINE = 0.05                   # a smaller difference is within the error
+LIMITS = (0.5, 1.6)                        # a car is not further off its settings than this
 
 
 class Speedometer:
     def __init__(self) -> None:
-        self.measured = 1.0    # real speed divided by the speed in the settings
-        self._speeds: deque[float] = deque(maxlen=STEADY_PICTURES)
-        self._bends: deque[float] = deque(maxlen=5)
-        self._dashes: tuple[Dash, ...] = ()
-        self._pose = Pose(0, 0, 0)
-        self._time_s = -np.inf
-        self._guessed_cm = self._seen_cm = 0.0
-        self._trust = FIRST_TRUST
+        self.measured = 1.0                # real speed divided by the speed in the settings
+        self._driven: deque[tuple[float, float]] = deque()  # cm by the settings, and cm seen
+        self._before: np.ndarray | None = None
+        self._pose, self._time_s = Pose(0, 0, 0), -math.inf
 
     @property
     def share(self) -> float:
         """The same, to use: 1 unless the difference is clear."""
         return self.measured if abs(self.measured - 1) > SETTINGS_ARE_FINE else 1.0
 
-    def see(self, time_s: float, dashes: tuple[Dash, ...], pose: Pose) -> bool:
-        """pose: where the driver thinks it is. Returns whether the share changed."""
-        before, before_pose, wait_s = self._dashes, self._pose, time_s - self._time_s
-        self._dashes, self._pose, self._time_s = dashes, pose, time_s
-        guess_cm = float((pose.position() - before_pose.position()) @ pose.forward())
-        if guess_cm < MIN_MOVE_CM or wait_s > MAX_WAIT_S:
-            self._speeds.clear()
+    def see(self, time_s: float, lines: np.ndarray, floor: np.ndarray, pose: Pose) -> bool:
+        """lines: where ink was seen on the floor. floor: which part of it the camera shows.
+        pose: where the driver thinks it is. Returns whether the answer changed."""
+        before, before_pose, wait_s = self._before, self._pose, time_s - self._time_s
+        lines, floor = lines[::SHRINK, ::SHRINK] > 0, floor[::SHRINK, ::SHRINK]
+        self._before, self._pose, self._time_s = distances(lines, floor), pose, time_s
+        guess_cm = float((pose.position() - before_pose.position()) @ before_pose.forward())
+        if before is None or wait_s > MAX_WAIT_S or guess_cm <= 0:
             return False
-        self._speeds.append(guess_cm / wait_s)
-        turned = abs(math.remainder(pose.heading - before_pose.heading, 2 * math.pi))
-        self._bends.append(turned / guess_cm)
-        steady = len(self._speeds) == STEADY_PICTURES and \
-            max(self._speeds) - min(self._speeds) < STEADY * max(self._speeds)
-        if not before or not steady or max(self._bends) > MAX_BEND:
+        turned = math.remainder(pose.heading - before_pose.heading, 2 * math.pi)
+        seen_cm = motion_between(before, lines & floor, guess_cm, turned)
+        if seen_cm is None or seen_cm < STANDS_CM:
             return False
-        errors = []
-        for old in before:
-            expected = pose.to_local(before_pose.to_world(old.center[None]))[0]
-            for new in dashes:
-                off = expected - new.center
-                along = float(off @ new.direction) * np.sign(new.direction[0] or 1.0)
-                side = abs(float(off @ [-new.direction[1], new.direction[0]]))
-                if abs(new.direction[0]) > STRAIGHT and abs(along) < NEAR_CM and side < SIDE_CM \
-                        and abs(old.length_cm - new.length_cm) < SAME_LENGTH_CM:
-                    errors.append(along)
-        if not errors:
-            return False
-        self._guessed_cm += guess_cm
-        self._seen_cm += guess_cm + float(np.median(errors))
-        if self._guessed_cm < ENOUGH_CM:
-            return False
-        change = 1 + self._trust * (self._seen_cm / self._guessed_cm - 1)
-        self._trust = max(LAST_TRUST, 0.8 * self._trust)
-        self.measured = min(LIMITS[1], max(LIMITS[0], self.measured * change))
-        self._guessed_cm = self._seen_cm = 0.0
+        self._driven.append((guess_cm / self.share, seen_cm))
+        while sum(settings for settings, _ in self._driven) > LAST_CM:
+            self._driven.popleft()
+        by_settings, seen = np.sum(self._driven, axis=0) + FIRST_CM
+        self.measured = min(LIMITS[1], max(LIMITS[0], float(seen / by_settings)))
         return True
+
+
+def distances(lines: np.ndarray, floor: np.ndarray) -> np.ndarray:
+    """For every place on the floor: cm to the nearest line. Not a number where nothing is seen."""
+    away = cv2.distanceTransform((~(lines & floor)).astype(np.uint8), cv2.DIST_L2, 3)
+    away = np.minimum(away, FAR_OFF_CM * PX_PER_CM / SHRINK) * SHRINK / PX_PER_CM
+    away[~floor] = np.nan
+    return away
+
+
+def motion_between(before: np.ndarray, lines: np.ndarray, guess_cm: float,
+                   turned: float) -> float | None:
+    """How many cm the car drove between two pictures. None if nothing fits.
+
+    before: distances() of the picture before. lines: the ones of this picture.
+    guess_cm, turned: what the driver thinks. The turn is in radians.
+    """
+    rows, columns = np.nonzero(lines)
+    if len(rows) < MIN_POINTS:
+        return None
+    pick = np.linspace(0, len(rows) - 1, min(POINTS, len(rows))).astype(int)
+    ahead = FAR_CM - rows[pick] * SHRINK / PX_PER_CM
+    right = columns[pick] * SHRINK / PX_PER_CM - HALF_WIDTH_CM
+
+    def misfit(driven: np.ndarray, turn: np.ndarray) -> np.ndarray:
+        """The mean distance from the lines before, for each way to drive. A car drives an arc."""
+        cos, sin = np.cos(turn)[:, None], np.sin(turn)[:, None]
+        x = (driven * np.cos(turn / 2))[:, None] + ahead * cos - right * sin
+        y = (driven * np.sin(turn / 2))[:, None] + ahead * sin + right * cos
+        row = np.rint((FAR_CM - x) * PX_PER_CM / SHRINK).astype(int)
+        column = np.rint((y + HALF_WIDTH_CM) * PX_PER_CM / SHRINK).astype(int)
+        inside = (row >= 0) & (row < before.shape[0]) & (column >= 0) & (column < before.shape[1])
+        away = np.where(inside, before[np.where(inside, row, 0), np.where(inside, column, 0)], np.nan)
+        known = np.isfinite(away)
+        mean = np.where(known, away, 0).sum(1) / np.maximum(known.sum(1), 1)
+        return np.where(known.sum(1) > len(pick) / 2, mean, FAR_OFF_CM) \
+            + SURPRISE * np.abs(driven - guess_cm)
+
+    driven, turn = _every_pair(DRIVEN_CM, turned + TURNED)
+    fits = misfit(driven, turn)
+    best = fits.argmin()
+    others = fits[np.abs(driven - driven[best]) > OTHER_ANSWER_CM]
+    if others.min() < fits[best] + CLEARLY_CM:
+        return None                # only lines along the road are in view: they look the same everywhere
+    for step_cm, step_deg in FINER:
+        steps = np.arange(-2, 3)
+        driven, turn = _every_pair(driven[best] + step_cm * steps,
+                                   turn[best] + math.radians(step_deg) * steps)
+        fits = misfit(driven, turn)
+        best = fits.argmin()
+    return float(driven[best]) if fits[best] < FITS_CM else None
+
+
+def _every_pair(first: np.ndarray, second: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    return np.repeat(first, len(second)), np.tile(second, len(first))

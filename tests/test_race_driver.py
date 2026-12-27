@@ -47,7 +47,8 @@ class FakeSegmenter:
 
     def __init__(self, center, confidence=1.0):
         self.half_lane_cm = 6.0
-        self.dashes = ()
+        self.dashes, self.ink = (), np.zeros((310, 480), np.uint8)
+        self.floor = np.ones((310, 480), bool)
         self.answer = Road(np.ones((310, 480), bool), np.asarray(center, float),
                            confidence=confidence)
 

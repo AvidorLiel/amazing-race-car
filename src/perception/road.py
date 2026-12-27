@@ -124,8 +124,14 @@ class RoadSegmenter:
         self._half_range = np.array(HALF_LANE_RANGE) * lane_width_cm / 2
         self._pair_seen = False
         self.dashes: tuple[Dash, ...] = ()          # all that were seen in the last picture
+        self.ink = np.zeros((0, 0), np.uint8)       # 1 where a line was seen in it
         self._view: BirdsEyeView | None = None
         self._roi = self._near_border = np.empty((0, 0), bool)
+
+    @property
+    def floor(self) -> np.ndarray:
+        """The part of the flat picture in which lines are looked for."""
+        return self._roi
 
     def segment(self, flat: np.ndarray, view: BirdsEyeView) -> Road:
         """The road in one flattened frame. Not found: an empty Road with confidence 0."""
@@ -135,10 +141,11 @@ class RoadSegmenter:
             hidden = cv2.dilate((~view.visible).astype(np.uint8), border) > 0
             self._near_border = self._roi & hidden
         nothing = Road(np.zeros(view.visible.shape, bool))
-        self.dashes = ()
+        self.dashes, self.ink = (), np.zeros(view.visible.shape, np.uint8)
         ink = find_ink(flat, view.visible, self._min_ink)
         if ink.sum() > MAX_INK_SHARE * view.visible.sum():
             return nothing
+        self.ink = ink
         dashes, walls = _join_broken_walls(*_sort_marks(ink, self._roi, self.half_lane_cm))
         walls &= self._roi
         self.dashes = tuple(dashes)
