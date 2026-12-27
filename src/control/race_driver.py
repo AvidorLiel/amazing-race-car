@@ -218,9 +218,11 @@ class RaceDriver(LaneDriver):
         path = np.column_stack([ahead @ here.forward(), ahead @ here.right()])
         self.plan = plan_speed(path, self._motion.speed_cm_s, self._car, self._race)
         speed = min(self.plan.target_pct, self._config.speed_pct)
-        if self._blind_since_s is not None \
-                and time_s - self._blind_since_s > self._race.blind_full_speed_s:
+        blind_s = 0.0 if self._blind_since_s is None else time_s - self._blind_since_s
+        if blind_s > self._race.blind_full_speed_s:
             speed = min(speed, self._race.blind_pct)
+        if blind_s > self._race.blind_stop_s:
+            speed = 0.0
         return wheel, speed
 
     def _choose_goal(self, time_s: float) -> np.ndarray | None:

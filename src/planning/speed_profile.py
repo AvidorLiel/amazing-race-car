@@ -45,6 +45,7 @@ class RaceConfig:
     learned_ahead_cm: float
     blind_full_speed_s: float
     blind_pct: float
+    blind_stop_s: float
     measured_speeds: tuple[tuple[float, float], ...]  # (command %, cm/s), none or two
 
     def __post_init__(self) -> None:
