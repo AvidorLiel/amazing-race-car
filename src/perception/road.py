@@ -41,6 +41,7 @@ SHORTEST_DASH_CM = 0.9
 # The longest mark that is a dash for sure, by how many of its ends are inside the picture.
 LONGEST_DASH_CM = (0.0, 9.0, 13.0)
 LONGEST_UNSURE_CM = 20.0       # a longer mark is a border for sure
+LONGEST_ALONE_CM = 5.5         # the longest dash in a picture without any border
 NEAR_BORDER = 1.6              # half lanes: a mark this near to a border is not the other border
 EDGE_CM = 0.6                  # an end nearer than this to the edge of the view was cut off there
 WIDTH_TOLERANCE_CM = 1.8
@@ -155,13 +156,13 @@ class RoadSegmenter:
             on_dash = np.concatenate([np.ones(len(row), bool), on_dash])
         else:
             center, on_dash = _walk(lines, cost, half_cm)
-        road = self._road_along(flat, ink, center, on_dash, walls)
+        road = self._road_along(flat, center, on_dash, walls)
         if len(chain) >= MIN_ROAD_DASHES and not on_dash.any():
             road = replace(road, confidence=NO_DASH_SHARE * road.confidence)
         return road
 
-    def _road_along(self, flat: np.ndarray, ink: np.ndarray, center: np.ndarray,
-                    dash_seen: np.ndarray, walls: np.ndarray) -> Road:
+    def _road_along(self, flat: np.ndarray, center: np.ndarray, dash_seen: np.ndarray,
+                    walls: np.ndarray) -> Road:
         """The road around a path, between its borders. Empty if it does not look like one."""
         nothing = Road(np.zeros(walls.shape, bool))
         on_dashes = bool(dash_seen.any())
@@ -178,7 +179,7 @@ class RoadSegmenter:
                                  on_dashes)
         mask = _paint(center, walls, self._roi, self.half_lane_cm)
         if confidence <= 0 or not mask.any() or \
-                not _is_on_sheet(flat, self._view.visible, ink, center, left_cm, right_cm):
+                not _is_on_sheet(flat, self._view.visible, center, left_cm, right_cm):
             return nothing
         normal = _right_of(center)
         on_left, on_right = np.isfinite(left_cm), np.isfinite(right_cm)
@@ -222,13 +223,13 @@ def _sort_marks(ink: np.ndarray, roi: np.ndarray,
     So it does not matter how long the dashes were drawn, or how wide the road is.
 
     Not so easy: a mark that is cut off at the edge of the view, and two far dashes that look like
-    one long mark. It is a dash if a row of dashes leads to it, or if it is too near a border to be
-    the border on the other side of the road.
+    one long mark. It is a dash if a row of dashes leads to it and there is no other row beside it.
+    A short one is also a dash if it is too near a border to be the border on the other side.
     """
     count, labels, stats, _ = cv2.connectedComponentsWithStats((ink > 0).astype(np.uint8)
                                                                & roi.astype(np.uint8))
     to_edge = cv2.distanceTransform(np.pad(roi, 1).astype(np.uint8), cv2.DIST_L2, 5)[1:-1, 1:-1]
-    dashes, unsure, is_wall = [], [], np.zeros(count, bool)
+    dashes, number, unsure, is_wall = [], [], [], np.zeros(count, bool)
     for i in range(1, count):
         x, y, w, h, area = stats[i]
         if area < MIN_MARK_PX:
@@ -250,6 +251,7 @@ def _sort_marks(ink: np.ndarray, roi: np.ndarray,
         elif length >= SHORTEST_DASH_CM and width <= MAX_DASH_WIDTH_CM \
                 and length >= MIN_ELONGATION * width:
             dashes.append(Dash(center, direction, length))
+            number.append(i)
     rows, columns = np.nonzero(is_wall[labels])
     borders = BirdsEyeView.to_floor(np.column_stack([columns, rows])[::INK_STRIDE])
     unsure.sort(key=lambda numbered: -numbered[1].length_cm)
@@ -257,24 +259,32 @@ def _sort_marks(ink: np.ndarray, roi: np.ndarray,
         row = np.vstack([_ends(dash) for dash in dashes] or [np.empty((0, 2))])
         i, mark = next(((i, mark) for i, mark in unsure if _goes_on(_ends(mark), row)), unsure[0])
         unsure = [numbered for numbered in unsure if numbered[0] != i]
-        if _goes_on(_ends(mark), row) or _is_beside(mark, borders, half_lane_cm):
+        long = mark.length_cm > LONGEST_DASH_CM[1]
+        if _goes_on(_ends(mark), row) and not (long and _is_beside(mark, row, half_lane_cm)) \
+                or not long and _is_beside(mark, borders, half_lane_cm):
             dashes.append(mark)
+            number.append(i)
         elif mark.length_cm >= MIN_WALL_CM:
             is_wall[i] = True
             borders = np.vstack([borders, _ends(mark), mark.center])
+    if not is_wall.any():
+        # The camera never sees dashes alone, so the long marks are pieces of a broken border.
+        for i, mark in zip(number, dashes):
+            is_wall[i] = mark.length_cm > LONGEST_ALONE_CM
+        dashes = [mark for i, mark in zip(number, dashes) if not is_wall[i]]
     return dashes, is_wall[labels]
 
 
-def _is_beside(mark: Dash, borders: np.ndarray, half_lane_cm: float) -> bool:
-    """Is a short mark beside a border, but too near to be the border on the other side?"""
-    if mark.length_cm > LONGEST_DASH_CM[1] or len(borders) == 0:
+def _is_beside(mark: Dash, line: np.ndarray, half_lane_cm: float) -> bool:
+    """Is there a line about half a lane beside the mark? Not in line with it, and not farther."""
+    if len(line) == 0:
         return False
-    away = borders - mark.center
-    distance = np.linalg.norm(away, axis=1)
-    nearest = distance.argmin()
-    gap = distance[nearest]
-    return bool(half_lane_cm - WIDTH_TOLERANCE_CM < gap < NEAR_BORDER * half_lane_cm
-                and abs(away[nearest] @ mark.direction) < IN_LINE * gap)
+    away = line - mark.center
+    along = np.abs(away @ mark.direction)
+    gap = np.abs(away @ np.array([-mark.direction[1], mark.direction[0]]))
+    beside = (along < mark.length_cm / 2 + TOUCHING_CM) & \
+        (gap > half_lane_cm - WIDTH_TOLERANCE_CM) & (gap < NEAR_BORDER * half_lane_cm)
+    return bool(beside.any())
 
 
 def _ends(dash: Dash) -> np.ndarray:
@@ -576,8 +586,10 @@ def _between_borders(center: np.ndarray, left_cm: np.ndarray, right_cm: np.ndarr
                      half_cm: float) -> np.ndarray:
     """Move the path to midway between the two borders, where both are seen a lane apart."""
     pair = np.abs(left_cm + right_cm - 2 * half_cm) < MAX_WIDTH_ERROR_CM
-    shift = np.zeros(len(center))
-    shift[pair] = ((right_cm[pair] - left_cm[pair]) / 2).clip(-MAX_SHIFT_CM, MAX_SHIFT_CM)
+    if not pair.any():
+        return center
+    shift = ((right_cm[pair] - left_cm[pair]) / 2).clip(-MAX_SHIFT_CM, MAX_SHIFT_CM)
+    shift = np.interp(np.arange(len(center)), np.nonzero(pair)[0], shift)
     return _smooth(center + shift[:, None] * _right_of(center))
 
 
@@ -620,8 +632,8 @@ def _paint(center: np.ndarray, walls: np.ndarray, roi: np.ndarray, half_cm: floa
     return region
 
 
-def _is_on_sheet(flat: np.ndarray, visible: np.ndarray, ink: np.ndarray, center: np.ndarray,
-                 left_cm: np.ndarray, right_cm: np.ndarray) -> bool:
+def _is_on_sheet(flat: np.ndarray, visible: np.ndarray, center: np.ndarray, left_cm: np.ndarray,
+                 right_cm: np.ndarray) -> bool:
     """Does the floor keep its color all the way from the dashes to the walls?
 
     A sudden change is the edge of the sheet, so this is not the road. A slow one is only shade.
@@ -638,8 +650,8 @@ def _is_on_sheet(flat: np.ndarray, visible: np.ndarray, ink: np.ndarray, center:
             continue
         columns, rows = _pixels(places[:, inside].reshape(-1, 2))
         colors = flat[rows, columns].astype(int).reshape(COLOR_SAMPLES, -1, 3)
-        change = np.abs(colors[2:] - colors[:-2]).max(2)
-        on_line = (ink[rows, columns] > 0).reshape(COLOR_SAMPLES, -1)
-        change = np.where(on_line[2:] | on_line[:-2], 0, change).max(0)
+        colors = np.concatenate([colors[:1], colors, colors[-1:]])
+        colors = np.median([colors[:-2], colors[1:-1], colors[2:]], axis=0)    # no thin lines
+        change = np.abs(colors[2:] - colors[:-2]).max(axis=(0, 2))
         steps = max(steps, np.mean(change > MAX_COLOR_STEP))
     return steps < MAX_OFF_SHEET_SHARE
