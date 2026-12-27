@@ -35,8 +35,8 @@ link:
 # Where the real car differs from the simulated one: any value of `car` in configs/sim.yaml.
 car:
   command_latency_s: 0.21    # [measured] from the camera to the wheels, in two recorded drives of 27.12
-  max_speed_cm_s: 70.0       # [estimated] a phone video of 27.12 shows about 34 cm/s on the straight, with
-                             # --speed 40 as far as we know. While driving, the camera corrects this number
+  max_speed_cm_s: 85.0       # [measured] 34 and 33 cm/s at 40% in two recorded drives of 27.12. In two others 19
+                             # and 18, probably with a tired battery. So the car measures its speed while driving
   # From the recorded drives of 27.12, with the full range of the wheels: a circle of 27.5 cm to the
   # right and 39 cm to the left. How: docs/real-car.md. So drive clockwise. In the simulator a car that
   # turns more sharply than this (20 to 30 cm) drives well with these numbers too. A car that turns more

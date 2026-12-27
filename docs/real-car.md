@@ -59,10 +59,14 @@ road, and the recordings showed why: the camera angle in the settings was a gues
 | Turning circle, right | How much that drawing turns for each centimeter, with the wheel at 100 | 21 cm (guess) | 27.5 cm |
 | Turning circle, left | The same, with the wheel at 0 | 21 cm (guess) | 37 and 42 cm, in two drives |
 | Delay | The time from a change of the wheel command until the picture turns | 0.23 s | 0.21 s |
+| Speed at 40% | How far that drawing moves in a second | 28 cm/s (estimate) | 34, 33, 19 and 18 cm/s, in four drives |
 
 With the wrong angle everything looked about a quarter nearer than it is, and the road 8 to 9 cm wide. So the dashes
 seemed too close to the borders and were ignored, the yellow line jumped from side to side, and the car believed that
 it had left the road. The results before and after: [benchmark/race.md](benchmark/race.md).
+
+**The speed changes from drive to drive** with the same command, probably with the battery. So the settings hold the higher one,
+which is the safe side, and the car measures its own speed during the first meter or two of every drive.
 
 **Another car, or a camera that moved.** The same model can differ by degrees: in five videos of the course, from other cars,
 the camera looks 0.3 to 0.6 degrees down. One degree of error does no harm, two can. So measure it from the last drive. It
