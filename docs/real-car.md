@@ -57,10 +57,10 @@ road, and the recordings showed why: the camera angle in the settings was a gues
 | Tilt | On a straight the two borders are parallel, so in the picture they meet at the horizon. That was 39 pixels below the middle | 1.5 degrees up | 3.5 degrees up |
 | Zoom (focal length) and height | The road is 12 cm wide by hand. And from one picture to the next, all lines on the floor must move together, like one stiff drawing | 557 pixels, 3.1 cm | 632 pixels, 3.18 cm |
 | Turning circle, right | How much that drawing turns for each centimeter, with the wheel at 100 | 21 cm (guess) | 27.5 cm |
-| Turning circle, left | The same, with the wheel at 0 | 21 cm (guess) | 37 and 42 cm, in two drives |
-| Delay | The time from a change of the wheel command until the picture turns | 0.23 s | 0.21 s |
-| Speed at 40% | How far that drawing moves in a second | 28 cm/s (estimate) | 34, 33, 19 and 18 cm/s, in four drives |
-| Speed backward, at 35% | The same, 69 times that it backed up | 30 cm/s (guess) | 4 to 16 cm/s, mostly 9 |
+| Turning circle, left | The same, with the wheel at 0 | 21 cm (guess) | 37 to 45 cm, in four drives |
+| Delay | The time from a change of the wheel command until the picture turns | 0.23 s | 0.18 to 0.21 s, in four drives |
+| Speed at 40% | How far that drawing moves in a second | 28 cm/s (estimate) | 34, 32, 20 and 18 cm/s, in four drives |
+| Speed backward, at 35% | The same, 64 times that it backed up | 30 cm/s (guess) | 4 to 16 cm/s, mostly 9 |
 
 With the wrong angle everything looked about a quarter nearer than it is, and the road 8 to 9 cm wide. So the dashes
 seemed too close to the borders and were ignored, the yellow line jumped from side to side, and the car believed that

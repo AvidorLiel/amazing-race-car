@@ -142,7 +142,7 @@ good or a little better than without it (26 December).
 **The car measures its own speed.** The settings say 47 cm/s. A simulated car of 35, 60 and 75 cm/s was measured as
 0.76, 1.25 and 1.57 of that after 20 s (true: 0.74, 1.28, 1.60). With our own car and late pictures: 0.58 to 0.62 (true 0.53), 0.87
 (true 0.82) and 1.16 to 1.17 (true 1.12). A little too high is the safe side. On the recordings of our four drives it says
-34, 33, 18 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 33, 19 and 18.
+34, 32, 20 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 32, 20 and 18.
 
 ## Our own car
 
@@ -210,7 +210,7 @@ The pictures stay the same whatever the driver decides, so this shows what it se
 On the pink board the same program sometimes worked and sometimes did not. The recordings showed two things that the
 simulator did not have:
 
-1. **The speed changes.** The same command, 40%, drove the car at 34, 33, 19 and 18 cm/s in four recorded drives, probably
+1. **The speed changes.** The same command, 40%, drove the car at 34, 32, 20 and 18 cm/s in four recorded drives, probably
    because of the battery. The settings said 28. The program did measure its speed, but only from dashes and only when the
    pictures came evenly. In race 1 its first correction came after 21 s.
 2. **Pictures come late.** In race 1 the Wi-Fi held pictures up more than 100 times while the car drove, for over 0.12 s. The first
@@ -262,7 +262,7 @@ Repeat one race: `python -m tools.sim_race --our-car --track pink_2 --speed 40 -
 ## Backing up
 
 The recordings showed one more thing. To back up, the program always sends the same command, 35%. But our car then drives backward at 4 to
-16 cm/s, mostly 9 (69 times in four drives), and the program thought 30. So it believed that it was back on the road when it was not,
+16 cm/s, mostly 9 (64 times in four drives), and the program thought 30. So it believed that it was back on the road when it was not,
 stopped again at the same place, and after three tries it gave up (`lost`).
 
 Now the driver compares the pictures also while it backs up, so it knows how far it really came. And after backing up a wheel may still be

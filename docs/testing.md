@@ -42,14 +42,14 @@ the bad ones.
 | Date and time | Car | Track | Speed limit | Laps in 60 s | Best lap | Lane exits | Backed up | Video link |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 27 Dec, night | not noted | white board | 40% | 5 | 10.0 s | none seen in 9 laps, then left the lane | 1 in the first minute | [race 1](races/real-car-1) |
-| 27 Dec, night | not noted | white board | 40% | 4 | about 10 s | not counted | 4 in the first minute | [race 2](races/real-car-2), 5 laps in a row |
-| 27 Dec, night | not noted | white board | 40% | 2 | about 16 s | not counted | 3 in the first minute | [race 3](races/real-car-3), 12 laps in a row |
-| 27 Dec, night | not noted | pink board `pink_2` | 40% | 2 | about 15 s | not counted | 6 in the first minute | [race 4](races/real-car-4), 8 laps in a row |
+| 27 Dec, night | not noted | white board | 40% | 3 | 10.9 s | not counted | 4 in the first minute | [race 2](races/real-car-2), 5 laps in a row |
+| 27 Dec, night | not noted | white board | 40% | 3 | 14.0 s | not counted | 3 in the first minute | [race 3](races/real-car-3), 12 laps in a row, in 3:49 minutes |
+| 27 Dec, night | not noted | pink board `pink_2` | 40% | 2 | 13.5 s | not counted | 6 in the first minute | [race 4](races/real-car-4), 8 laps in a row. Later two more, of 8.3 and 9.5 s |
 | | | | | | | | | |
 | | | | | | | | | |
 
-All four are from before the fixes of 27 December, in the morning. The times of races 2 to 4 come from the number of pictures, because
-their CSV files are missing here.
+All four are from before the fixes of 27 December, in the morning. The times come from the clock in `commands.csv`, and the minute
+starts at G.
 
 How to count: start a timer at G. A lap is full when the car passes the place where it started. A lane exit
 is any wheel over a black border. Upload the folder of the race to a shared drive, and put the link here.
@@ -63,10 +63,11 @@ well for a while, and then left the road. That was not timed.
 | --- | --- | --- | --- |
 | Turning circle, left, with byte 64 | 31 cm | | not used any more: full lock is now 32 |
 | Turning circle, right, with byte 192 | 44.5 cm | | not used any more: full lock is now 224 |
-| Turning circle at full lock, from recorded drives (car not noted) | 37 and 42 cm left, 27 to 28.5 cm right | | `car` in `configs/real.yaml` |
-| Delay, from two recorded drives of 27 Dec (car not noted) | 0.21 s | | `car` in `configs/real.yaml` |
+| Turning circle at full lock, from four recorded drives (car not noted) | 37 to 45 cm left, 26 to 29 cm right | | `car` in `configs/real.yaml` |
+| Delay, from four recorded drives of 27 Dec (car not noted) | 0.18 to 0.21 s | | `car` in `configs/real.yaml` |
 | Camera (car not noted) | 3.18 cm high, looks up 3.5 degrees | | `camera` in `configs/sim.yaml` |
 | Camera angle with `tools.camera_angle`, in four drives (car not noted) | 3.2, 3.4, 3.6 and 4.1 degrees up | | the same |
-| Speed backward at 35%, 69 times in four drives (car not noted) | 4 to 16 cm/s, mostly 9 | | `backward_cm_s` in `configs/sim.yaml` |
+| Speed at 40%, in four recorded drives (car not noted) | 34, 32, 20 and 18 cm/s | | `car` in `configs/real.yaml` |
+| Speed backward at 35%, 64 times in four drives (car not noted) | 4 to 16 cm/s, mostly 9 | | `backward_cm_s` in `configs/sim.yaml` |
 | Speed at 35% and at 80% | | | `configs/race.yaml` |
 | Stops alone when Wi-Fi drops | | | |

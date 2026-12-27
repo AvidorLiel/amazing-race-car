@@ -1,18 +1,21 @@
 # Our car, 27 December, race 3
 
-White board, `--race --speed 40`. **12 laps in a row**, about 4 minutes. In the recording nobody touches the car. 2 laps in the first minute.
+White board, `--race --speed 40`. **12 laps in a row in 3 minutes and 49 seconds.** In the recording nobody touches the car.
+3 laps in the first minute.
 
 | Lap | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| About, in seconds | 29 | 18 | 16 | 21 | 19 | 19 | 23 | 21 | 16 | 20 | 28 | 20 |
+| Seconds | 25.6 | 16.0 | 14.0 | 19.6 | 17.2 | 17.7 | 21.4 | 19.1 | 14.1 | 18.4 | 26.0 | 19.5 |
 
-**How it was timed.** Each time the camera sees the same view again, one lap is full. The CSV files of this drive are not here yet, so
-the seconds come from the number of pictures, at 18.2 a second as in [race 1](../real-car-1). They are about right, not exact.
+**How it was timed.** With the clock in `commands.csv`, each time the camera sees the same view again. The laps begin at rows 90, 615,
+949, 1232, 1619, 1965, 2314, 2733, 3113, 3395, 3762 and 4280, and the last one ends at row 4649. The third lap ended 56.8 s after G.
 
-**Stops.** It stopped about 15 times, each time backed up a little, and always went on alone. That is why the laps are slower than
-in race 1. We did not count lane exits.
+**Stops.** It stopped 15 times, each time backed up a little, and always went on alone. It also drove more slowly than in race 1 with the
+same command: about 20 cm/s and not 34, probably because of the battery. That is why the laps are slower. We did not count lane exits.
 This was before the fixes of the morning: [why it corrected itself for no reason](../../benchmark/race.md#why-the-car-corrected-itself-for-no-reason).
 
-**File:** `overlay-floor-only.mp4`: these laps, at 18.2 pictures a second. The upper part is cut out, because people are visible in it.
-The wheel % and speed % at the top were read back from the original overlay. The full videos and the CSV files are on the computer that
-drove the car.
+**Files**
+- `commands.csv`: time, frame, wheel, speed. One row for each picture, for the whole drive (4,942).
+- `telemetry.csv`: what the driver saw and decided.
+- `overlay-floor-only.mp4`: these laps, in real time, with the number of the lap. The upper part is cut out, because people are visible
+  in it. The full videos are on the computer that drove the car.

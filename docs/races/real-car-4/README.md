@@ -1,18 +1,22 @@
 # Our car, 27 December, race 4
 
-Our pink board (`pink_2`), `--race --speed 40`. **8 laps in a row**, and in the recording nobody touches the car. 2 laps in the first minute.
+Our pink board (`pink_2`), `--race --speed 40`. **8 laps in a row in 3 minutes and 18 seconds.** In the recording nobody touches the car
+in these laps. 2 laps in the first minute.
 
 | Lap | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| About, in seconds | 15 | 22 | 33 | 20 | 31 | 24 | 15 | 37 |
+| Seconds | 13.5 | 21.7 | 34.4 | 21.4 | 30.7 | 24.7 | 15.1 | 36.4 |
 
-**How it was timed.** Each time the camera sees the same view again, one lap is full. The CSV files of this drive are not here yet, so
-the seconds come from the number of pictures, at 18.2 a second as in [race 1](../real-car-1). They are about right, not exact.
+**How it was timed.** With the clock in `commands.csv`, each time the camera sees the same view again. The laps begin at rows 82, 358,
+753, 1361, 1734, 2291, 2734 and 3004, and the last one ends at row 3670.
 
-**Stops.** It stopped 25 times and backed up 24 times in these laps, and always went on alone. We did not count lane exits. After them
-it gave up (`lost`) and a person pressed G again. Then it drove two more laps without a stop, of about 9 seconds each. They are not in the clip.
+**Stops.** It stopped 25 times and backed up 24 times in these laps, and always went on alone. We did not count lane exits. Later it gave
+up (`lost`, at 215 s) and a person pressed G again. Then it drove two more laps of **8.3 and 9.5 s**, almost without stopping: so this is
+what the car can do on this board. They are not in the clip.
 This was before the fixes of the morning: [why it corrected itself for no reason](../../benchmark/race.md#why-the-car-corrected-itself-for-no-reason).
 
-**File:** `overlay-floor-only.mp4`: these laps, at 18.2 pictures a second. The upper part is cut out, because people are visible in it.
-The wheel % and speed % at the top were read back from the original overlay. The full videos and the CSV files are on the computer that
-drove the car.
+**Files**
+- `commands.csv`: time, frame, wheel, speed. One row for each picture, for the whole drive (6,413).
+- `telemetry.csv`: what the driver saw and decided.
+- `overlay-floor-only.mp4`: these 8 laps, in real time, with the number of the lap. The upper part is cut out, because people are visible
+  in it. The full videos are on the computer that drove the car.
