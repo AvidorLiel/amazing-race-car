@@ -6,7 +6,7 @@ Each level catches what the one before it cannot. A change goes on the car only 
 | --- | --- | --- |
 | 1. Unit | Does each part do its job? | `python -m pytest`: geometry, road finder, speed plan, packets, page |
 | 2. Real pictures | Does it see the real track? | `test_golden_frames`: 16 real pictures with the dashes marked by hand, 7 of them from our own drives, and one where it must not guess |
-| 3. Simulator | Does the car stay in the lane? | `test_five_laps`, `test_race_driver`: whole laps, both directions, other sheets, bad dashes, late commands, and our own measured car on both of our boards. `test_late_video`: pictures that come late, as in our recorded race |
+| 3. Simulator | Does the car stay in the lane? | `test_five_laps`, `test_race_driver`: whole laps, both directions, other sheets, bad dashes, late commands, and our own measured car on both of our boards. `test_late_video`: pictures that come late or broken, as in our recorded drives |
 | 4. Simulated car | Does the whole program work live? | `python -m tools.car drive --race --speed 80 --fake` |
 | 5. Wheels in the air | Are steering, motor and stops right? | `python -m tools.car check` |
 | 6. Track | Does it drive a lap? | slow first, then faster, the table below |

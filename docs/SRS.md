@@ -48,6 +48,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | FR-16 | Learn the track in the first lap, and use it in the next ones | S | `test_lap_memory` |
 | FR-17 | Measure its own speed from the pictures, because it changes with the battery | S | `test_speedometer`, `test_lap_memory` |
 | FR-18 | Drive on when the pictures come late and unevenly | S | `test_late_video`, `test_car` |
+| FR-19 | Do not steer by a picture that lost a part on the way | S | `test_broken_picture`, `test_late_video`, `test_car` |
 | FR-15 | A guided check of steering, motor, delay and Wi-Fi of the real car | S | `test_car`, `test_video_check` |
 
 ## 4. Quality requirements
@@ -80,6 +81,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | The camera of another car looks a little higher or lower. Two degrees are enough to leave the road | `tools.camera_angle` measures it from a recording |
 | Video freezes | UDP instead of TCP; drive on by memory for up to 1 s; `tools.video_check` |
 | Pictures come late, all together | after a gap take the newest one, not the first; `tools.sim_race --late` tests it |
+| Pictures arrive broken | recognize them by the borders between the blocks of the video; drive on by memory for up to 1 s |
 | The same command is slower or faster, by the battery | the driver measures its speed while driving; `tools.sim_race --full-speed` tests it |
 | The delay is longer than believed | `tools.car latency` measures it |
 | The light in class is different | dark lines are compared with the floor next to them, not with a fixed gray |

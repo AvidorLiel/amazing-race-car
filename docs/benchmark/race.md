@@ -238,4 +238,24 @@ What we changed ([how it works](../control-loop.md)):
 
 Repeat one race: `python -m tools.sim_race --our-car --track pink_2 --speed 40 --late 1 --full-speed 95`.
 
+## Broken pictures
+
+One short drive of 27 December ended off the board. Right after G the Wi-Fi lost parts of the video, the pictures were smeared for
+more than half a second, and the car turned after a road that was not there. Now the program finds such pictures and drives on by
+memory until a good one comes ([how](../control-loop.md)).
+
+**Does it find them?** In about 25,000 pictures from our drives and from other cars of this model, whole pictures had up to 3% too many
+jumps on the borders between the blocks, and broken ones 4.4% to 17%. The limit is 4%. In that short drive it rejects 23 of 104
+pictures. In the recorded race of 9 laps, none.
+
+**Does it help?** The simulator breaks the pictures for 0.3 to 0.9 s every few seconds (`--broken`), on top of the late ones. Each
+line is 8 races of 25 s with our own car, 40%, clockwise:
+
+| Board | Before: laps a minute | Exits | Backed up | Now: laps a minute | Exits | Backed up |
+| --- | --- | --- | --- | --- | --- | --- |
+| `white_1` | 4.4 | 5 (in 4 races) | 10 | 4.8 | 0 | 4 |
+| `pink_2` | 5.3 | 16 (in 8 races) | 15 | 6.4 | 1 (in 1 race) | 1 |
+
+Repeat one race: `python -m tools.sim_race --our-car --track pink_2 --speed 40 --late 1 --broken 1`.
+
 **On the real car the new version was not driven yet.** That is the next thing to do.

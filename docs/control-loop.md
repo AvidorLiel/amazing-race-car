@@ -56,6 +56,12 @@ that takes it for a new one believes that it left the road. After a gap of over 
 takes the newest picture (`src/car/camera_stream.py`). And the driver follows its own motion in steps of 0.01 s, so that
 each command counts from its own moment, also when no picture came for a while.
 
+**Broken pictures.** When the Wi-Fi loses a part of a picture, the decoder fills the hole with blocks of 16 x 16 pixels
+from older pictures. A driver that believes such a picture sees a road that is not there. So we look at the borders between
+these blocks: if the brightness jumps on them much more often than three pixels beside them, the picture is broken
+(`src/car/broken_picture.py`). The car then drives on by memory, as when a picture is late. After one second with only broken
+pictures it stands and waits for a good one.
+
 **4. The line.** A car cannot turn as sharply as it likes. So from where it is, we try nine wheel positions,
 then nine more from each of those, and so on, and keep the best 300 each time. A line is bad if a corner of the
 car crosses a border. This is why it swings out before a tight bend, like a bus.
