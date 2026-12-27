@@ -187,6 +187,20 @@ def test_center_is_right_all_around_the_track(half_camera, track, theme, backwar
     assert share(errors, 2.5) >= 0.97
 
 
+@pytest.mark.parametrize("backwards", [False, True])
+def test_road_that_gets_wider_in_the_bends(half_camera, white_track, backwards):
+    """Found on our white track, 27.12: where the road is 18 cm wide instead of 12, the code went
+    on half a usual lane from the outer border, 4 cm beside the dashes, and the car stopped."""
+    track = white_track.reversed() if backwards else white_track
+    bench = Bench(half_camera, track)
+    indexes = range(0, len(track.centerline), 15)
+    errors = [bench.error(i) for i in indexes]
+    assert share(errors, 1.5) >= 0.80                                  # it was 0.55
+    assert share(errors, 2.5) >= 0.88                                  # it was 0.65
+    sure = [bench.road(bench.pose(i)).confidence for i in indexes]
+    assert np.mean(np.array(sure) >= 0.4) >= 0.92                      # it was 0.77
+
+
 @pytest.mark.parametrize("indexes", U_TURNS)
 def test_u_turns(bench, indexes):
     errors = [bench.error(i) for i in indexes]
@@ -333,13 +347,17 @@ def test_car_on_a_line(bench, side_cm):
     assert not road.found or gaps(road.center, bench.truth(STRAIGHT, pose)).max() < 1.5
 
 
-def test_wrong_width_lowers_the_confidence(half_camera, track):
+def test_wrong_width_lowers_the_confidence(half_camera, track, bare_track):
+    """Unless there are dashes: they show the middle of a wide road too."""
     good = Bench(half_camera, track)
     pose = good.pose(STRAIGHT)
     narrow = Bench(half_camera, track, replace(track, lane_width_cm=7.0).render(PX_PER_CM))
-    wide = Bench(half_camera, track, replace(track, lane_width_cm=17.0).render(PX_PER_CM))
+    wide = Bench(half_camera, track, replace(bare_track, lane_width_cm=17.0).render(PX_PER_CM))
+    dashed = Bench(half_camera, track, replace(track, lane_width_cm=17.0).render(PX_PER_CM))
     assert narrow.road(pose).confidence < 0.5 * good.road(pose).confidence
-    assert wide.road(pose).confidence < 0.7 * good.road(pose).confidence
+    assert wide.road(pose).confidence < 0.8 * good.road(pose).confidence
+    assert dashed.road(pose).confidence > 0.7
+    assert dashed.error(STRAIGHT) < 1.0
 
 
 def test_drawing_leaves_the_frame_alone(bench):
