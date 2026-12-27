@@ -2,7 +2,8 @@
 
 All numbers were measured on 26 and 27 December 2026. "Simulator" means the driver saw only simulated camera
 pictures. The true position was used only for counting. The simulator draws with the camera angle that was measured on
-27 December, unless it says otherwise.
+27 December, unless it says otherwise. Except in the sections [Our own car](#our-own-car) and [Backing up](#backing-up), the simulated car backed up at up to 30 cm/s, which
+is faster than ours. That matters only for races in which it backed up.
 
 ## How we "train"
 
@@ -157,7 +158,7 @@ a second. 60 s from standing still, clockwise. Repeat it: `python -m tools.sim_r
 | `white_1` | 50% | 5.78 | 10.1 s | 0 | 0 |
 | `pink_2`, our pink board | 40% | 6.96 | 8.5 s | 0 | 0 |
 | `pink_2` | 50% | 7.35 | 8.0 s | 0 | 0 |
-| `pink_1`, two tight U-turns | 40% | 2.09, reversed 2.47 | 24 to 28 s | 13, reversed 14 | 11, reversed 9 |
+| `pink_1`, two tight U-turns | 40% | 0.38, then it gave up. Reversed 1.30 | 29 s | 3, reversed 10 | 4, reversed 9 |
 
 The same with `--late 1`, pictures that come late as in race 1:
 
@@ -169,8 +170,8 @@ The same with `--late 1`, pictures that come late as in race 1:
 | `pink_2` | 40% | 6.73 | 8.9 s | 0 | 0 |
 | `pink_2` | 50% | 7.12 | 8.3 s | 0 | 0 |
 
-The car turns more sharply to the right, so it drives clockwise. On `pink_2` the other way around it made only 2.0 laps a
-minute, and left the lane 31 times in 8 races of 25 s (with late pictures).
+The car turns more sharply to the right, so it drives clockwise. On `pink_2` the other way around it makes only 2.5 laps a
+minute, and leaves the lane 39 times in 8 races of 25 s (with late pictures, and [backing up](#backing-up) at 10 cm/s).
 
 ## Why the car corrected itself for no reason
 
@@ -182,13 +183,13 @@ wrong, so the car believed that it had left the road.
 
 | Drive | Board | Stops in the real drive | Places where today's driver would stop |
 | --- | --- | --- | --- |
-| race 1 | white | 9 | 3, two of them after the car had left the road at the end |
+| race 1 | white | 9 | 2, one of them after the car had left the road at the end |
 | A | white | 9 | 1 |
 | C | white | 18 | 0 |
-| B | pink | 42, and twice `lost` | 6 |
+| B | pink | 42, and twice `lost` | 4 |
 
-We looked at these 10 places. In 7 the car really was outside the road. In the other 3 it was close to a border at the start of a
-bend. The pictures stay the same whatever the driver decides, so this shows what it sees, not where it would go.
+We looked at these 7 places. In 5 the car really was outside the road. In the other 2 it stood close to a border and faced it.
+The pictures stay the same whatever the driver decides, so this shows what it sees, not where it would go.
 
 **What it sees.** On 3,469 of the 15,798 pictures of these drives, spread over all of them, before and after:
 
@@ -253,9 +254,35 @@ line is 8 races of 25 s with our own car, 40%, clockwise:
 
 | Board | Before: laps a minute | Exits | Backed up | Now: laps a minute | Exits | Backed up |
 | --- | --- | --- | --- | --- | --- | --- |
-| `white_1` | 4.4 | 5 (in 4 races) | 10 | 4.8 | 0 | 4 |
+| `white_1` | 4.4 | 5 (in 4 races) | 10 | 4.8 | 0 | 6 |
 | `pink_2` | 5.3 | 16 (in 8 races) | 15 | 6.4 | 1 (in 1 race) | 1 |
 
 Repeat one race: `python -m tools.sim_race --our-car --track pink_2 --speed 40 --late 1 --broken 1`.
+
+## Backing up
+
+The recordings showed one more thing. To back up, the program always sends the same command, 35%. But our car then drives backward at 4 to
+16 cm/s, mostly 9 (69 times in four drives), and the program thought 30. So it believed that it was back on the road when it was not,
+stopped again at the same place, and after three tries it gave up (`lost`).
+
+Now the driver compares the pictures also while it backs up, so it knows how far it really came. And after backing up a wheel may still be
+a little over the border while the car turns back. Only if it gets worse, it stops again.
+
+Our own car, 40%, late pictures, 4 races of 25 s for each line. The simulated car backs up at the given speed. These are the directions
+in which our car cannot drive without backing up:
+
+| Board | It backs up at | Before: laps a minute | Seconds `lost` | Now: laps a minute | Seconds `lost` |
+| --- | --- | --- | --- | --- | --- |
+| `pink_2`, counterclockwise | 5 cm/s | 0.6 | 17.1 | 2.3 | 0 |
+| `pink_2`, counterclockwise | 10 cm/s | 0.5 | 17.4 | 2.7 | 0 |
+| `pink_2`, counterclockwise | 16 cm/s | 1.0 | 12.9 | 2.4 | 0 |
+| `pink_1`, clockwise | 5 cm/s | 1.0 | 8.5 | 0.9 | 8.8 |
+| `pink_1`, clockwise | 10 cm/s | 0.9 | 12.0 | 1.4 | 1.7 |
+| `pink_1`, clockwise | 16 cm/s | 0.9 | 11.0 | 2.4 | 0 |
+| `pink_1`, counterclockwise | 10 cm/s | 0.6 | 16.0 | 1.7 | 0 |
+
+So a car that backs up slowly now goes on instead of giving up, except on the tightest board at the slowest speed. It still leaves the lane
+there, 2 to 6 times in 25 s. **The right direction and the right car matter more:** clockwise on `white_1` and `pink_2`, it does not
+have to back up at all.
 
 **On the real car the new version was not driven yet.** That is the next thing to do.

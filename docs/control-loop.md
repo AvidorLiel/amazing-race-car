@@ -75,7 +75,9 @@ passes through it: `angle = atan(2 * wheelbase * sin(a) / distance)`, where `a` 
 Commands take time to arrive, so we aim from where the car *will be*, not from where the picture was taken.
 
 **7. Recovery.** Off the road, or blind for 0.12 s: stop and look again. If the car stands on the road, just drive on.
-If not, back up 4 to 14 cm while turning the nose along the road, and drive on slowly. After 3 tries in a row it stands still.
+If not, back up 4 to 14 cm while turning the nose along the road, and drive on slowly. Our car backs up at 4 to 16 cm/s with the same
+command, so the distance is measured from the pictures and not guessed. After that a wheel may still be a little over the border while
+the car turns back. That is a new mistake only if it gets worse. After 3 tries in a row it stands still.
 Where the car is on the road is known mostly from memory, because the camera does not see the floor beside the car. If
 the picture and the memory disagree, the picture wins.
 
