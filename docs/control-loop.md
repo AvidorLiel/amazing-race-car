@@ -18,6 +18,8 @@ the same driver. It gets a picture and a time, and gives back wheel % and speed 
 Only the part from 10 to 33 cm ahead of the rear wheels is used. Nearer than that the camera sees nothing, and
 farther away thin lines are not clear. The camera angle must be right: with a guess that was 2 degrees off,
 everything looked a quarter nearer than it is ([how we measured it](real-car.md)).
+The small map in the corner of the driving window and of `overlay.mp4` shows this view, with the car and how its wheels are turned
+(`src/perception/from_above.py`).
 
 **2. The road.** First, what is a line? Pencil is lighter than marker, and also thinner. So a pixel is a line for
 sure only if it is dark and there is enough ink in the 7 mm around it (`min_ink` in `configs/driver.yaml`). A

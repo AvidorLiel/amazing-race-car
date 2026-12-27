@@ -14,6 +14,7 @@ from src.car.link import CarLink
 from src.control.keyboard import apply_key, english
 from src.control.lane_driver import LaneDriver
 from src.core.types import WHEEL_STRAIGHT
+from src.perception.from_above import draw_from_above
 from src.perception.overlay import draw_lane, draw_obstacles
 from src.perception.road_overlay import draw_road
 from src.recorder.run_recorder import RunRecorder, Telemetry
@@ -126,6 +127,8 @@ def drive(stream: CameraStream, link: CarLink, window: Window, recorder: RunReco
             link.send(wheel, speed)
             latency_ms = (time.monotonic() - time_s) * 1000
             picture = shown.copy()
+            if driver is not None and not broken:
+                draw_from_above(picture, frame, driver, wheel)
             hint = "" if armed or driver is None else "  |  G to go"
             if armed and hasattr(driver, "lap"):
                 hint = "  |  track learned" if driver.lap.learned else "  |  learning the track"

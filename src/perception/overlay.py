@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from src.perception.bev import BirdsEyeView
+from src.perception.from_above import draw_from_above
 from src.perception.lane import LaneEstimate
 from src.perception.obstacles import TrackedObstacle
 from src.perception.road_overlay import draw_road
@@ -43,6 +44,7 @@ def draw_race(frame: np.ndarray, driver: LaneDriver, wheel: float, speed: float)
     for color, width in (((0, 0, 0), 9), (YELLOW, 3)):
         cv2.putText(image, text, (round(24 * scale), round(62 * scale)), cv2.FONT_HERSHEY_SIMPLEX,
                     1.6 * scale, color, max(1, round(width * scale)), cv2.LINE_AA)
+    draw_from_above(image, frame, driver, wheel)
     return image
 
 
