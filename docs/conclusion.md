@@ -17,9 +17,10 @@ often stopped and backed up for no reason, 18% to 34% of the time (8% in the fir
 the car at only 20 and 18 cm/s, not 34, probably because of the battery.
 
 We found out why it stopped (point 2) and fixed it. The same afternoon, in class, the fixed version drove [6 laps](races/real-car-5) in a row.
-In the first two it left the lane and came back alone, and the last four took 54 seconds, with one stop. But now it swung from side to side all the time.
-We measured the car in a video from above: its wheels turn more than our settings said, so every correction was too strong. Now a small mistake gets a
-small correction. That version did not drive on the real car yet.
+In the first two it left the lane and came back alone, and the last four took 54 seconds, with one stop. But now it swung from
+side to side all the time. We measured the car in a video from above: its wheels turn more than our settings said, so every
+correction was too strong. We wrote a version with smaller corrections, but it never drove on the real car. So the project holds
+the version that did, and the newer one waits on the [side branch](https://github.com/AvidorLiel/amazing-race-car/tree/later-changes).
 
 **What we learned**
 
@@ -37,5 +38,5 @@ small correction. That version did not drive on the real car yet.
 5. **A recording is a measurement.** From the videos of our own drives we measured the camera angle, the turning circle
    to each side and the delay. All three guesses had been wrong. We should have recorded and looked earlier.
 
-**What we would do next.** Drive the newest version many times on both boards and count how often it succeeds, let the
+**What we would do next.** Drive the version with the smaller corrections many times on both boards and count how often it succeeds, let the
 car measure its own turning circle while it drives, and check the lens with a chessboard.

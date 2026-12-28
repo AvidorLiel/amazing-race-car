@@ -18,8 +18,6 @@ the same driver. It gets a picture and a time, and gives back wheel % and speed 
 Only the part from 10 to 33 cm ahead of the rear wheels is used. Nearer than that the camera sees nothing, and
 farther away thin lines are not clear. The camera angle must be right: with a guess that was 2 degrees off,
 everything looked a quarter nearer than it is ([how we measured it](real-car.md)).
-The small map in the corner of the driving window and of `overlay.mp4` shows this view, with the car and how its wheels are turned
-(`src/perception/from_above.py`).
 
 **2. The road.** First, what is a line? Pencil is lighter than marker, and also thinner. So a pixel is a line for
 sure only if it is dark and there is enough ink in the 7 mm around it (`min_ink` in `configs/driver.yaml`). A
@@ -32,10 +30,6 @@ lap, the car stopped there four times and at last backed off the board. Now ever
 first cut down to its brightness. On the same recording the road is then found in 926 of 930 pictures, before it
 was 820.
 
-What is the board? The lines are drawn on it, so its color is the usual one a little beside the lines. At the edge of the
-board most of the picture is the floor of the room, and a program that took the usual color of the whole picture for the
-board followed the border on the wrong side, off the board.
-
 Is a line a border or a dash? Look where it ends. A border goes all around the board, so in the picture it ends only
 where the view ends. A dash ends in the middle of the picture. The length says little: on our white board some
 dashes are 7 cm long, and a border with a hole in it has short pieces.
@@ -44,11 +38,6 @@ Between two borders there is always a dashed line, so the dashes lead: if a row 
 border beside it, the middle of the road is that row. This also works where the road is 9 cm wide or 20, as in the
 bends of our boards. After the row, or without one, the path walks on through the places that are half a lane from a
 border. It may not cross a border.
-
-A border looks the same from both sides. A car that stood outside, beside the road, took the strip on its own side of the
-line for the road, and drove farther away. So a road without dashes is not believed when a row of dashes lies just behind its
-border. Then the car is outside, and the road is where the dashes are. If that is near the road that the car
-remembers, it is the road it left, and it drives back to it. If it is a whole lane away, it is the lane next to ours, and is ignored.
 
 Every road comes with a trust from 0 to 1. Below 0.5 the car does not steer by it, and goes on by memory.
 
@@ -67,11 +56,6 @@ this picture, moved by what the car drove, must lie on the lines of the picture 
 distance and keeps the one that fits best. When only straight borders are in view, every distance fits, and then it keeps
 its last answer. This corrects `max_speed_cm_s`, so a car that is faster than its settings still brakes in time.
 
-**Calibration** (`tools/calibrate.py`). The same idea after the drive, with more time: how far did the car drive and turn between
-every two pictures? Then we give the commands of that drive to a simulated car, and look for the speed and the steering angles with
-which it drives the same way. On a drive that was also filmed from above it found 67 cm/s at 100% (the film: 65), 17.6 degrees to
-the left (18.3), 18.9 to the right (21.3) and 2.6 degrees to the right at 50% (3.0).
-
 **Late pictures.** The Wi-Fi holds pictures up, and then delivers them all together, the oldest first. The program knows only
 when a picture came, not when it was taken. So the first one after a gap shows the car where it was 0.1 s ago, and a driver
 that takes it for a new one believes that it left the road. After a gap of over 0.1 s the program waits 0.02 s more and
@@ -86,9 +70,7 @@ pictures it stands and waits for a good one.
 
 **4. The line.** A car cannot turn as sharply as it likes. So from where it is, we try nine wheel positions,
 then nine more from each of those, and so on, and keep the best 300 each time. A line is bad if a corner of the
-car crosses a border. This is why it swings out before a tight bend, like a bus. It is also a little bad to turn more
-or less than the road itself turns. So a small mistake gets a small correction, and only a car that is about to leave the
-lane turns hard (`gentle` in `configs/race.yaml`).
+car crosses a border. This is why it swings out before a tight bend, like a bus.
 
 **5. Speed.** Each point ahead gets a limit: the sharper the bend, the slower. Then we go backward from
 the far end and lower the speeds, so that there is time to brake. The end of what we see counts as a stop, so the
@@ -97,9 +79,6 @@ car never drives faster than it can see.
 **6. The wheel (pure pursuit).** Pick the point of the line 6.5 cm away, and turn the wheels to the circle that
 passes through it: `angle = atan(2 * wheelbase * sin(a) / distance)`, where `a` is the direction to the point.
 Commands take time to arrive, so we aim from where the car *will be*, not from where the picture was taken.
-If the wheels turn more than the settings say, every correction is too strong: the car is on the other side before it
-can stop, and corrects back. That is [the zigzag of 27 December](benchmark/race.md#the-zigzag-of-27-december). The gentle
-line of step 4 is there for the same reason.
 
 **7. Recovery.** A little over the border, but the way ahead leads back onto the road within 10 cm: just drive on, slowly.
 Off the road with no such way, or blind for 0.12 s: stop and look again. If the car stands on the road, or now sees a way back, drive on.

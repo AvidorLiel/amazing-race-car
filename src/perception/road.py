@@ -14,12 +14,10 @@ How it works, on the bird's-eye view:
    From the end of the row, or from the car if there is no row, the path walks on along the
    lowest cost. It never steps over a wall, and it stops where there is no wall beside it and no
    dash under it. Then it is moved to midway between the two walls, where both are seen.
-5. A border looks the same from both sides. So a road without dashes is not believed when there is a
-   row of dashes behind its border: then the car is outside, and the road is where the dashes are.
-6. The road is everything between that path and the walls beside it, and half a lane where no
+5. The road is everything between that path and the walls beside it, and half a lane where no
    wall is seen. The path limits the region, so it cannot leak through a gap in a wall into the
    next lane.
-7. It comes with a trust from 0 to 1. Below min_confidence (configs/driver.yaml) the driver does
+6. It comes with a trust from 0 to 1. Below min_confidence (configs/driver.yaml) the driver does
    not steer by it.
 """
 from __future__ import annotations
@@ -32,9 +30,8 @@ import numpy as np
 from src.core.config import CameraConfig
 from src.core.road import Road
 from src.perception.bev import FAR_CM, HALF_WIDTH_CM, PX_PER_CM, BirdsEyeView
-from src.perception.ink import MIN_INK, board_color, find_ink
-from src.perception.lane import (CAR_NOSE, MAX_DASH_WIDTH_CM, MIN_ELONGATION, Dash, _chain, _follow,
-                                 _walls_between)
+from src.perception.ink import MIN_INK, find_ink, without_glare
+from src.perception.lane import MAX_DASH_WIDTH_CM, MIN_ELONGATION, Dash, _chain
 
 ROW_SPACING_CM = 0.45          # farther away one camera row covers more floor than this
 BORDER_PX = 6
@@ -83,7 +80,6 @@ MIN_PATH_POINTS = 4
 
 MIN_ROW_CM = 3                 # a shorter row of dashes can be a speck
 MIN_ROAD_DASHES = 2            # one mark can be a speck, two in a row are a center line
-SAME_ROAD_CM = 3.0             # rows of dashes that are this equally near to the road we know can both be on it
 WIDEST = 2.3                   # a border can be this many half-lanes from the dashes
 MIN_BORDER_SHARE = 0.3         # of a path along dashes must have a border beside it
 NO_DASH_SHARE = 0.5            # trust in a road without dashes, when there are dashes elsewhere
@@ -137,14 +133,8 @@ class RoadSegmenter:
         """The part of the flat picture in which lines are looked for."""
         return self._roi
 
-    def segment(self, flat: np.ndarray, view: BirdsEyeView, known: np.ndarray | None = None,
-                inside: bool = False) -> Road:
-        """The road in one flattened frame. Not found: an empty Road with confidence 0.
-
-        known: the road as the driver remembers it, seen from the car. It is used only when the car is
-        not on a road, to tell which of two roads is ours, and which way it goes.
-        inside: the driver is sure that the car is on its road. Then a road behind a border is another lane.
-        """
+    def segment(self, flat: np.ndarray, view: BirdsEyeView) -> Road:
+        """The road in one flattened frame. Not found: an empty Road with confidence 0."""
         if view is not self._view:
             self._view, self._roi = view, region_of_interest(view)
             border = np.ones((2 * BORDER_PX + 1, 2 * BORDER_PX + 1), np.uint8)
@@ -163,21 +153,6 @@ class RoadSegmenter:
         lines = _measure_lines(walls, dashes)
         if not self._pair_seen:
             self._guess_half_lane(lines, dashes)
-        center, on_dash = self._path_from(chain, lines, walls)
-        if not on_dash.any() and not inside:
-            behind = _our_way(_rows_behind_border(dashes, lines, walls, self.half_lane_cm), known)
-            beside, on_its_dash = self._path_from(behind, lines, walls)
-            if len(behind) and on_its_dash.any():
-                return replace(self._road_along(flat, beside, on_its_dash, walls), beside=True)
-        road = self._road_along(flat, center, on_dash, walls)
-        if len(chain) >= MIN_ROAD_DASHES and not on_dash.any():
-            road = replace(road, confidence=NO_DASH_SHARE * road.confidence)
-        return road
-
-    def _path_from(self, chain: list[Dash], lines: _LineMap,
-                   walls: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """The middle of the road and where dashes are on it: along these dashes if there is a border
-        beside them, and on from there. Else from the car, along the borders."""
         row = _along_dashes(chain)
         borders = _borders_beside(row, lines.walls, self.half_lane_cm)
         leads = len(row) >= MIN_ROW_CM and borders.share() >= MIN_BORDER_SHARE
@@ -187,10 +162,16 @@ class RoadSegmenter:
         half_cm = half_cm[lines.wall_id]
         cost = _cost_map(lines, half_cm)
         _block_hidden_walls(cost, walls, self._near_border)
-        if not leads:
-            return _walk(lines, cost, half_cm)
-        ahead, on_dash = _walk(lines, cost, half_cm, row)
-        return np.vstack([row, ahead]), np.concatenate([np.ones(len(row), bool), on_dash])
+        if leads:
+            ahead, on_dash = _walk(lines, cost, half_cm, row)
+            center = np.vstack([row, ahead])
+            on_dash = np.concatenate([np.ones(len(row), bool), on_dash])
+        else:
+            center, on_dash = _walk(lines, cost, half_cm)
+        road = self._road_along(flat, center, on_dash, walls)
+        if len(chain) >= MIN_ROAD_DASHES and not on_dash.any():
+            road = replace(road, confidence=NO_DASH_SHARE * road.confidence)
+        return road
 
     def _road_along(self, flat: np.ndarray, center: np.ndarray, dash_seen: np.ndarray,
                     walls: np.ndarray) -> Road:
@@ -215,23 +196,9 @@ class RoadSegmenter:
         sides = [np.vstack([center[on_left], left[::-1]]), np.vstack([center[on_right], right[::-1]])]
         mask = _paint(center, sides, walls, self._roi, self.half_lane_cm)
         if confidence <= 0 or not mask.any() or \
-                not self._is_on_sheet(flat, center, left_cm, right_cm, on_dashes):
+                not _is_on_sheet(flat, self._view.visible, center, left_cm, right_cm):
             return nothing
         return Road(mask, center, left, right, confidence)
-
-    def _is_on_sheet(self, flat: np.ndarray, center: np.ndarray, left_cm: np.ndarray,
-                     right_cm: np.ndarray, on_dashes: bool) -> bool:
-        """Does the floor keep its color all the way from the middle of the road to the walls?
-
-        A sudden change is the edge of the sheet, so this is not the road. A slow one is only shade, and
-        a bright stripe is only light that shines back from the board. Beside a window or a glass door such
-        a stripe hid the road in our own drives, always at the same place, and the car stopped or drove off.
-        So a road with dashes may have places that are brighter than the board. Without dashes it can as
-        well be a white table beside the board, and then nothing may change.
-        """
-        board = board_color(flat, self._view.visible, self.ink)
-        looks = [np.minimum(flat, board)] if on_dashes else [np.minimum(flat, board), flat]
-        return not any(_color_changes(look, self._view.visible, center, left_cm, right_cm) for look in looks)
 
     def _guess_half_lane(self, lines: _LineMap, dashes: list[Dash]) -> None:
         """Dashes are near the middle of a road, so their distance to a wall is half a lane."""
@@ -588,57 +555,6 @@ def _walk(lines: _LineMap, cost: np.ndarray, half_cm: np.ndarray,
     return _smooth(np.array(places)[keep, winner]), np.array(dash_seen)[keep, winner]
 
 
-def _rows_behind_border(dashes: list[Dash], lines: _LineMap, walls: np.ndarray,
-                        half_lane_cm: float) -> list[list[Dash]]:
-    """Center lines of roads that the car is not on, the nearest first.
-
-    Exactly one border lies between the car and such a row, about half a lane before it.
-    """
-    rows, waiting = [], sorted(dashes, key=lambda dash: np.linalg.norm(dash.center - CAR_NOSE))
-    while waiting:
-        dash = waiting.pop(0)
-        row, column, _ = _cells(dash.center, lines.wall_cm.shape)
-        to_border_cm = lines.wall_cm[row, column]
-        if _walls_between(walls, CAR_NOSE, dash.center) != 1 \
-                or not half_lane_cm - WIDTH_TOLERANCE_CM < to_border_cm < NEAR_BORDER * half_lane_cm:
-            continue
-        ahead = _follow(dash, dashes, walls)
-        rest = [d for d in dashes if all(d.center is not used.center for used in ahead)]
-        found = _turned(_follow(_turned([dash])[0], rest, walls)[1:]) + ahead
-        waiting = [d for d in waiting if all(d.center is not used.center for used in found)]
-        if len(found) >= MIN_ROAD_DASHES:
-            rows.append(found)
-    return rows
-
-
-def _our_way(rows: list[list[Dash]], known: np.ndarray | None) -> list[Dash]:
-    """The row that is nearest to the road we know, in the direction in which that goes. If we know
-    none: the row nearest to the car, in the direction that needs the smaller turn."""
-    if not rows:
-        return []
-    row, way = rows[0], np.array([1.0, 0.0])
-    if known is not None and len(known) >= 2:
-        away = [_distances(row, known) for row in rows]
-        off_cm = np.array([distance.min(1).mean() for distance in away])
-        ours = int((off_cm < off_cm.min() + SAME_ROAD_CM).argmax())     # two rows can be parts of one road
-        row, nearest = rows[ours], int(away[ours].min(0).argmin())
-        way = known[min(nearest + 1, len(known) - 1)] - known[max(nearest - 1, 0)]
-    path = _along_dashes(row)
-    here = int(np.linalg.norm(path - CAR_NOSE, axis=1).argmin())
-    if (path[min(here + 1, len(path) - 1)] - path[max(here - 1, 0)]) @ way < 0:
-        row = _turned(row)
-    return row
-
-
-def _distances(row: list[Dash], path: np.ndarray) -> np.ndarray:
-    return np.linalg.norm(np.array([dash.center for dash in row])[:, None] - path, axis=2)
-
-
-def _turned(row: list[Dash]) -> list[Dash]:
-    """The same dashes, passed the other way."""
-    return [Dash(dash.center, -dash.direction, dash.length_cm) for dash in reversed(row)]
-
-
 def _along_dashes(chain: list[Dash]) -> np.ndarray:
     """A path with a point every cm, from the first dash of the chain to the last."""
     if not chain:
@@ -739,10 +655,16 @@ def _paint(center: np.ndarray, sides: list[np.ndarray], walls: np.ndarray, roi: 
     return region
 
 
-def _color_changes(flat: np.ndarray, visible: np.ndarray, center: np.ndarray, left_cm: np.ndarray,
-                   right_cm: np.ndarray) -> bool:
-    """Is there a sudden change of color between the middle of the road and one of the walls?"""
-    normal, steps = _right_of(center), 0.0
+def _is_on_sheet(flat: np.ndarray, visible: np.ndarray, center: np.ndarray, left_cm: np.ndarray,
+                 right_cm: np.ndarray) -> bool:
+    """Does the floor keep its color all the way from the dashes to the walls?
+
+    A sudden change is the edge of the sheet, so this is not the road. A slow one is only shade, and
+    a bright stripe is only light that shines back from the board. Beside a window or a glass door such
+    a stripe hid the road in our own drives, always at the same place, and the car stopped or drove off.
+    """
+    flat, normal = without_glare(flat, visible, most=1.0), _right_of(center)
+    steps = 0
     for sign, wall_cm in ((-1, left_cm), (1, right_cm)):
         by_wall = np.isfinite(wall_cm) & (wall_cm > BESIDE_DASH_CM + BESIDE_WALL_CM)
         share = np.linspace(0, 1, COLOR_SAMPLES)[:, None]
@@ -757,4 +679,4 @@ def _color_changes(flat: np.ndarray, visible: np.ndarray, center: np.ndarray, le
         colors = np.median([colors[:-2], colors[1:-1], colors[2:]], axis=0)    # no thin lines
         change = np.abs(colors[2:] - colors[:-2]).max(axis=(0, 2))
         steps = max(steps, np.mean(change > MAX_COLOR_STEP))
-    return bool(steps >= MAX_OFF_SHEET_SHARE)
+    return steps < MAX_OFF_SHEET_SHARE

@@ -18,8 +18,9 @@ there. [How it was measured](../../testing.md#races-on-the-real-car).
 **Stops.** It stopped once more in lap 6, backed up a little and went on alone. In lap 7 it left the lane again and somebody's hand was near it,
 so we stopped counting.
 
-**The zigzag.** You can see that the car swings from side to side all the time. This version turned the wheels too hard for small mistakes.
-[What we changed after this drive](../../benchmark/race.md#second-try-gentle-corrections).
+**The zigzag.** You can see that the car swings from side to side all the time. The wheels turn more than our settings say, so
+small mistakes get too strong corrections. A version with smaller corrections waits on the [side branch](https://github.com/AvidorLiel/amazing-race-car/tree/later-changes), because it did not drive on
+the real car yet.
 
 **Files**
 - `commands.csv`: time, frame, wheel, speed. One row for each picture (1,784). The drive went on after that, but the file was copied while the

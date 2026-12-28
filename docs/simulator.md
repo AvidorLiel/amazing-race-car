@@ -28,7 +28,6 @@ If pip reports an SSL certificate error, add `--use-feature=truststore`.
 | `-m tools.measure_sheet photo.jpg --size 70 100` | Measure a sheet from a phone photo |
 | `-m tools.calibrate_camera board.mp4 --square 2.5` | Lens settings from a chessboard video |
 | `-m tools.camera_angle` | How far up or down the camera looks, from the last recorded drive |
-| `-m tools.calibrate` | How fast the car is and how far its wheels turn, from the last recorded drive |
 | `-m pytest` | Run the tests |
 
 Add `--reverse` to `drive` or `measure_sim` for the other driving direction.
@@ -72,7 +71,7 @@ The real car does not use obstacle avoidance yet.
 ## Turning circle
 
 `configs/sim.yaml` is an ideal car with a full-lock circle of 20 cm. The numbers of our real car are in the `car`
-part of `configs/real.yaml`: 22 cm to the right and 25 cm to the left. `--our-car` uses them. What happens
+part of `configs/real.yaml`: 27.5 cm to the right and about 39 cm to the left. `--our-car` uses them. What happens
 with wider circles is in [benchmark/race.md](benchmark/race.md#what-the-results-depend-on).
 
 ## Not included yet

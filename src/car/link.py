@@ -14,7 +14,7 @@ import numpy as np
 import yaml
 
 from src.car.start_power import StartPower
-from src.core.config import build_section, real_settings
+from src.core.config import build_section
 from src.core.types import WHEEL_STRAIGHT
 
 # Format from the course starter code: byte 9 steering, 10 throttle, 14 = XOR of bytes 9-11.
@@ -69,7 +69,8 @@ class LinkConfig:
 
 
 def load_link_config(path: str | Path) -> LinkConfig:
-    return build_section(LinkConfig, "link", real_settings(path).get("link"))
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    return build_section(LinkConfig, "link", raw.get("link"))
 
 
 def throttle_byte(config: LinkConfig, speed_pct: float, extra: int = 0) -> int:
@@ -146,7 +147,7 @@ class CarLink:
         wheel = min(100.0, max(0.0, wheel_pct))
         with self._lock:
             self._command = wheel, self.limit_speed(speed_pct)
-            self._command_s = time.perf_counter()
+            self._command_s = time.monotonic()
             self._transmit(*self._command)
 
     def watch(self, time_s: float, frame: np.ndarray) -> None:
@@ -182,7 +183,7 @@ class CarLink:
         while not self._closing.wait(1 / self._config.send_hz):
             with self._lock:
                 wheel, speed = self._command
-                if time.perf_counter() - self._command_s > self._config.watchdog_s:
+                if time.monotonic() - self._command_s > self._config.watchdog_s:
                     speed = 0.0
                 self._transmit(wheel, speed)
 

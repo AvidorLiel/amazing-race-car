@@ -67,8 +67,7 @@ def open_car_video(config: LinkConfig) -> cv2.VideoCapture:
 class CameraStream:
     """A thread keeps reading, so old frames never pile up. Reconnects when video is lost.
 
-    Frame times are time.perf_counter() at arrival. The camera's own delay is not included.
-    (On Windows time.monotonic() moves in steps of 15.6 ms before Python 3.13: 4 mm of driving.)
+    Frame times are time.monotonic() at arrival. The camera's own delay is not included.
     """
 
     def __init__(self, open_capture: Callable[[], Capture], fps: float, timeout_s: float) -> None:
@@ -119,7 +118,7 @@ class CameraStream:
                     if not ok or frame is None:
                         break
                     with self._news:
-                        self._latest = time.perf_counter(), frame
+                        self._latest = time.monotonic(), frame
                         self._news.notify_all()
             finally:
                 capture.release()

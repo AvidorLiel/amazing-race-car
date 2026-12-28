@@ -17,7 +17,7 @@ HOLD_S = 0.5  # the page repeats a held button faster than this, or it counts as
 
 
 class HeldButtons:
-    def __init__(self, clock: Callable[[], float] = time.perf_counter) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self.release()
 

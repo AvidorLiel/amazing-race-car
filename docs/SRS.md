@@ -43,7 +43,7 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | FR-10 | Simulate the car, its camera and the track, close to the real ones | M | `test_simulator`, `test_car_and_camera` |
 | FR-11 | Web page for the phone: start, stop, live picture, speed limit, races | M | `test_dashboard` |
 | FR-12 | Measure laps, lap times and lane exits | M | `tools.race_benchmark`, `tools.sim_race` |
-| FR-13 | Notice leaving the road, and get back onto it, also from beside it | S | `test_recovery`, `test_golden_frames` |
+| FR-13 | Notice leaving the road, and get back onto it | S | `test_recovery` |
 | FR-14 | Drive by hand | S | `test_dashboard`, `test_car` |
 | FR-16 | Learn the track in the first lap, and use it in the next ones | S | `test_lap_memory` |
 | FR-17 | Measure its own speed from the pictures, because it changes with the battery | S | `test_speedometer`, `test_lap_memory` |
@@ -80,7 +80,6 @@ Priority: M must, S should, C could. Tests are in `tests/`.
 | Risk | What we do |
 | --- | --- |
 | The car turns too wide for the U-turns. On `pink_1` no line exists for a circle over about 27 cm, and our car needs 27.5 and 39 cm | choose the car that turns tighter; drive in the direction where most bends go to its better side; backing up as a last resort |
-| Another car is faster, or turns more to one side | `tools.calibrate` measures it from a recording |
 | The camera of another car looks a little higher or lower. Two degrees are enough to leave the road | `tools.camera_angle` measures it from a recording |
 | Video freezes | UDP instead of TCP; drive on by memory for up to 1 s; `tools.video_check` |
 | Pictures come late, all together | after a gap take the newest one, not the first; `tools.sim_race --late` tests it |

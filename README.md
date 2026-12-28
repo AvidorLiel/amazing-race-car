@@ -85,9 +85,9 @@ The first line of the table is for a car that turns in a circle of 20 cm. Our ow
 to the left, so the U-turns of `pink_1` are too tight for it: see
 [what the results depend on](docs/benchmark/race.md#what-the-results-depend-on).
 
-The recorded races were driven before the last changes. In that night the car often stopped and backed up for no reason. We found
-[why](docs/benchmark/race.md#why-the-car-corrected-itself-for-no-reason) in the recordings and fixed it. The fixes were checked
-on the recordings and in the simulator, but not yet on the car.
+In the night of races 1 to 4 the car often stopped and backed up for no reason. We found
+[why](docs/benchmark/race.md#why-the-car-corrected-itself-for-no-reason) in the recordings and fixed it. Race 5 was driven with the
+fixes, and with the same driving code that is in this project now.
 
 Two recorded simulator races, with original video, overlay and `time,frame,wheel,speed`: [the ideal car](docs/races/simulation)
 and [our car](docs/races/simulation-our-car).

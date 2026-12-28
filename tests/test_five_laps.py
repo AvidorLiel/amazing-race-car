@@ -44,7 +44,7 @@ def test_our_own_car_on_both_of_our_boards(config, sheet):
     """
     config = our_car(replace(config, camera=half_resolution(config.camera)))
     result = race(config, load_track(ROOT / "tracks" / f"{sheet}.yaml"), 40, 25)
-    assert result.laps > 1.7                         # it drives 26 cm/s at 40%
+    assert result.laps > 1.9
     assert result.lane_exits == 0
     assert result.backed_up == 0
 
