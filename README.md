@@ -68,7 +68,8 @@ The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 | Same, over the real UDP link code in real time | **6.1**, no lane exit | simulated car, 26 December |
 | Road found in real pictures | **90% to 99%** in 5 videos of the course, 5,268 pictures | real videos |
 | Sure enough of the road to drive by it | **96% to 99%** in 4 drives of our own car, 3,469 pictures | real videos |
-| **Our own car**, white board, 40% speed | **5 laps in the first minute**, 9 in a row, best lap 10.0 s, [no lane exit found](docs/testing.md#races-on-the-real-car) in them | [race 1](docs/races/real-car-1) |
+| **Our own car**, in class, white board, 40% speed, with the original video | **5 laps in the first minute, about 24 in almost 5 minutes**, and it never backed up. After 11 laps we turned it around by hand, and it drove 12 more in the other direction | [race 6](docs/races/real-car-6) |
+| Our own car, white board, 40% speed | **5 laps in the first minute**, 9 in a row, best lap 10.0 s, [no lane exit found](docs/testing.md#races-on-the-real-car) in them | [race 1](docs/races/real-car-1) |
 | Our own car, in class, 40% speed, with the original video | 6 laps in a row, **the last 4 in 54 seconds**. In the first two it left the lane and came back alone | [race 5](docs/races/real-car-5) |
 | Our own car, three more recorded drives, 40% speed | white board **12 laps in a row**, in 3:49 minutes, pink board **8 in a row**, with many short stops | [race 2](docs/races/real-car-2), [3](docs/races/real-car-3), [4](docs/races/real-car-4) |
 | Our own car as we measured it, 40% speed, with pictures that come late as in the real race | white board **5.2**, pink board **6.7** laps in one minute, no lane exit | simulator |
@@ -86,7 +87,7 @@ to the left, so the U-turns of `pink_1` are too tight for it: see
 [what the results depend on](docs/benchmark/race.md#what-the-results-depend-on).
 
 In the night of races 1 to 4 the car often stopped and backed up for no reason. We found
-[why](docs/benchmark/race.md#why-the-car-corrected-itself-for-no-reason) in the recordings and fixed it. Race 5 was driven with the
+[why](docs/benchmark/race.md#why-the-car-corrected-itself-for-no-reason) in the recordings and fixed it. Races 5 and 6 were driven with the
 fixes, and with the same driving code that is in this project now.
 
 Two recorded simulator races, with original video, overlay and `time,frame,wheel,speed`: [the ideal car](docs/races/simulation)

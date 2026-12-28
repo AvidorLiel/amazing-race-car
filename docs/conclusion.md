@@ -16,8 +16,12 @@ and followed the road next to it. In three more drives of the same night it drov
 often stopped and backed up for no reason, 18% to 34% of the time (8% in the first race). And in two of them the same command moved
 the car at only 20 and 18 cm/s, not 34, probably because of the battery.
 
-We found out why it stopped (point 2) and fixed it. The same afternoon, in class, the fixed version drove [6 laps](races/real-car-5) in a row.
-In the first two it left the lane and came back alone, and the last four took 54 seconds, with one stop. But now it swung from
+We found out why it stopped (point 2) and fixed it. With the fixed version we drove our best race, in class: [race 6](races/real-car-6). It drove
+for almost 5 minutes and about 24 laps, 5 of them in the first minute, and never backed up. After 11 laps we turned it around by hand, and it drove
+12 more in the other direction.
+
+A race of the same afternoon was less good: [6 laps](races/real-car-5) in a row.
+In the first two it left the lane and came back alone, and the last four took 54 seconds, with one stop. It swung from
 side to side all the time. We measured the car in a video from above: its wheels turn more than our settings said, so every
 correction was too strong. We wrote a version with smaller corrections, but it never drove on the real car. So the project holds
 the version that did, and the newer one waits on the [side branch](https://github.com/AvidorLiel/amazing-race-car/tree/later-changes).

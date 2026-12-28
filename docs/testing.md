@@ -46,9 +46,10 @@ the bad ones.
 | 27 Dec, night | not noted | white board | 40% | 3 | 14.0 s | 1 in 12 laps, at the start of the first | 3 in the first minute | [race 3](races/real-car-3), 12 laps in a row, in 3:49 minutes |
 | 27 Dec, night | not noted | pink board `pink_2` | 40% | 2 | 13.5 s | none found in 8 laps, 3 times a wheel on the line | 6 in the first minute | [race 4](races/real-car-4), 8 laps in a row. Later two more, of 8.3 and 9.5 s |
 | 27 Dec, 17:00, in class | not noted | white board | 40% | 2, the third at 60.6 s. Later 4 laps in 54 s | 12.4 s | several in laps 1 and 2. In laps 3 to 6 once a wheel up to 1.3 cm over | 3 in the first minute | [race 5](races/real-car-5), 6 laps in a row, with the original video |
+| 27 Dec, evening, in class | not noted | white board | 40% | **5** | 10.0 s | none in the first 77 s, measured in a phone video from outside. After that not measured | never | [race 6](races/real-car-6), 11 laps in a row, turned around by hand, then 12 in the other direction |
 | | | | | | | | | |
 
-The first four are from before the fixes of 27 December, in the morning. Race 5 was driven with the driving code that is in the project
+The first four are from before the fixes of 27 December, in the morning. Races 5 and 6 were driven with the driving code that is in the project
 now. The times come from the clock in `commands.csv`, and the minute starts at G.
 
 How to count: start a timer at G. A lap is full when the car passes the place where it started. A lane exit
