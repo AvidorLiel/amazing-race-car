@@ -3,6 +3,8 @@
 White board, `--race --speed 40`, in class in the evening. **Almost 5 minutes, about 24 laps, and it never backed up. 5 laps in the
 first minute.** This race has the original video too.
 
+**[See it from above](phone-from-above.mp4)**: the first 77 seconds, filmed in class with a phone.
+
 - **First part:** 11 laps in a row, and the twelfth was almost full when a hand took the car.
 - **At 139 seconds** a person picked the car up while it was driving, turned it around and put it back on the road.
 - **Second part:** it went on alone in the other direction, 12 laps in a row, until the end of the recording.
@@ -30,3 +32,5 @@ the road to a border. After that the lane was not measured.
 - `telemetry.csv`: what the driver saw and decided.
 - `raw-floor-only.mp4`: the original video, in real time. The upper part is cut out, because people are visible in it.
 - `overlay-floor-only.mp4`: the same with the yellow line, the numbers and the lap.
+- `phone-from-above.mp4`: the same race from outside, filmed in class with a phone. The program made every picture look straight from
+  above, so only the board is visible. No sound. The clock starts when the car starts.

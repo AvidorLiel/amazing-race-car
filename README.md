@@ -78,6 +78,9 @@ The details, file by file: [docs/control-loop.md](docs/control-loop.md).
 
 *Our own car, driving by itself. The upper part of the picture is cut out, because people are visible in it.*
 
+**The demo in class, seen from above:** [video, 78 seconds](docs/races/real-car-6/phone-from-above.mp4). The car drives alone, 5 laps in the first
+minute.
+
 ![The same driver in the simulator](docs/media/simulation-overlay.jpg)
 
 *Top: the ideal car on `pink_1`. Bottom: our own car, as we measured it, on our white board.*
