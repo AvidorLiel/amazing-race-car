@@ -144,64 +144,7 @@ good or a little better than without it (26 December).
 (true 0.82) and 1.16 to 1.17 (true 1.12). A little too high is the safe side. On the recordings of our four drives it says
 34, 32, 20 and 19 cm/s, and a slow, careful measurement from all the pictures says 34, 32, 20 and 18.
 
-## The zigzag of 27 December
-
-In our drive of 17:00 the car went around the board, but it swung from side to side the whole time, also on the straight.
-The wheel changed side 1.1 to 1.4 times a second. In the good race of the night it was 0.3 to 0.9. The road was marked
-correctly in the pictures, so the problem was the steering.
-
-The pictures also show how much the car turned after each command. With half a turn of the wheel it turned about 1.5 times as
-much as the settings said, as if its wheels could turn 19 degrees to the left and 22 to the right, and not 11.6 and 16.2.
-So every correction was too strong. And the wheels answer only after 0.2 s, so the car was already on the other side
-when the next correction came.
-
-So only these two numbers changed, in `configs/real.yaml`: 18 and 20 degrees, between full lock and half. A simulated car
-that turns 19 and 22 degrees, white board, 40%, late pictures, 12 s each, two drives in each direction:
-
-| Settings | The wheel changes side, times a second | Lane exits | Backed up | Laps |
-| --- | --- | --- | --- | --- |
-| 11.6 and 16.2, before | 1.00, 1.08, 0.83, 0.83 | 2 | 0 | 1.09 to 1.13 |
-| 18 and 20, now | 0.25, 0.33, 0.17, 0.00 | 0 | 0 | 1.03 to 1.06 |
-
-Some of these changes are needed: the board has bends to both sides. `test_the_car_of_the_afternoon_does_not_zigzag` keeps it so.
-Aiming farther ahead (`lookahead_cm: 8`) calmed the car too. But then a fast simulated car left the lane in a bend, so it stays at 6.5.
-
-### Second try: gentle corrections
-
-This was not enough: with these two numbers the real car still swung, and left the road. So we filmed a drive from above
-with a phone, and measured the real car in that video, with the size of the board as the ruler:
-
-| | Settings until then | In the video |
-| --- | --- | --- |
-| Speed at 40% | 34 cm/s | **26 cm/s** |
-| Full lock to the left and to the right | 18 and 20 degrees | **18.3 and 21.3 degrees** |
-| Wheel at 50% | straight | **3 degrees to the right** |
-| Swing on the straight | | nose 20 to 25 degrees to each side, 2 to 3 cm off the middle |
-
-The last line is the problem. The picture shows the car as it was, and the wheels answer about a quarter of a second later:
-7 cm of driving. A strong correction has turned the car too far by then, so it needs one to the other side.
-
-Now the driver prefers to turn just as the road turns (`gentle` in `configs/race.yaml`). A small mistake gets a small
-correction, and only a car that is about to leave the lane turns hard. For a car that is 1 cm off, the wheel moved 21% before,
-and does not move at all now. For 2 cm and a nose 10 degrees off it was 72%, and is 37%.
-
-A test in the simulator: the car is on the long straight of the white board, pushed 25 degrees aside, four times in each line.
-How far does its nose still swing 1.6 s later? The later pictures and the sharper car stand for what we do not know exactly.
-
-| The car | Pictures | Before | Now |
-| --- | --- | --- | --- |
-| as measured | on time | 2 degrees | 2 degrees |
-| as measured | 0.08 s later | 9 degrees | 3 degrees |
-| turns 25% sharper | on time | 3 degrees | 3 degrees |
-| turns 25% sharper | 0.08 s later | 15 degrees, 5 lane exits | 6 degrees, 2 lane exits |
-
-Three more changes make the answer quicker or more exact: the command leaves before the picture is drawn, Windows is asked for
-exact short waits (it rounded every one up to 15.6 ms), and the clock is exact too (it moved in the same steps).
-**Not driven yet on the real car.**
-
 ## Our own car
-
-The simulated races of this section were driven with the numbers of the night: 11.6 and 16.2 degrees.
 
 The recorded race of 27 December ([race 1](../races/real-car-1)): white board, 40%, 5 laps in the first minute, laps of 10.0
 to 12.7 s, 11.2 s on average.
@@ -346,25 +289,3 @@ there, 2 to 6 times in 25 s. **The right direction and the right car matter more
 have to back up at all.
 
 **On the real car the new version was not driven yet.** That is the next thing to do.
-
-## A car that stands beside its road
-
-On 27 December the car sometimes backed up and still stood outside the border. Then it did not find the road any more, or
-followed the strip between the border and the edge of the board. In both cases it saw the road well, but on the other side of a border,
-and it was made to ignore every road there: usually that is the next lane.
-
-Now it tells the two apart: a road with dashes right behind one border, near the road that it remembers, is the one it left. And the floor of
-the room is not taken for a road any more. We put a simulated car beside the roads of `pink_2`, at 492 places near the borders, and counted how
-often it believed in a road that is not on the board (`tests/test_road.py`). On a gray, a wooden and a dark floor it was 11 or 12 times, now it
-is once at most. On a white floor it was and is never.
-
-Then we let the simulated car drive, and after 2.5 s put it 6.5 to 14 cm from the middle of its road, turned by up to 85 degrees. 24 places,
-the same for both versions:
-
-| Version | Back on the road and driving | Fell off the board | Drove the wrong way | Stood still |
-| --- | --- | --- | --- | --- |
-| Before | 19 | 4 | 1 | 0 |
-| Now | 21 | 2 | 0 | 1 |
-
-When the car turns hard by mistake for 0.3 to 0.8 s, this does not help: with both versions it fell off in 11 of 24 cases, mostly before the
-mistake was over. So the car must not get that far, and that is what the gentle corrections are for.

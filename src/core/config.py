@@ -1,14 +1,11 @@
 """Simulator settings, loaded from YAML. Unknown or missing keys are errors."""
 from __future__ import annotations
 
-from collections.abc import Iterable
 from dataclasses import MISSING, dataclass, fields, replace
 from pathlib import Path
 from typing import Any
 
 import yaml
-
-MY_CAR = "my_car.yaml"         # beside real.yaml: what tools.calibrate measured on the car of this computer
 
 
 @dataclass(frozen=True)
@@ -109,26 +106,10 @@ def build_section(cls: type, section: str, raw: Any) -> Any:
     return cls(**raw)
 
 
-def real_settings(path: str | Path) -> dict[str, Any]:
-    """The sections of configs/real.yaml. If tools.calibrate measured the car of this computer, its
-    values win. They are in a file beside it, that is not in git."""
-    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
-    if (mine := Path(path).with_name(MY_CAR)).exists():
-        for section, values in (yaml.safe_load(mine.read_text(encoding="utf-8")) or {}).items():
-            raw[section] = {**(raw.get(section) or {}), **values}
-    return raw
-
-
-def settings_files(paths: Iterable[str]) -> list[str]:
-    """These files, and the one of this car if there is one: all that a drive used."""
-    files = list(paths)
-    mine = {str(Path(p).with_name(MY_CAR)) for p in files}
-    return files + sorted(p for p in mine if Path(p).exists())
-
-
 def as_real_car(sim: SimConfig, path: str | Path) -> SimConfig:
     """The settings of the simulated car, with the values that were measured on the real one."""
-    changes = real_settings(path).get("car") or {}
+    raw = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+    changes = raw.get("car") or {}
     if unknown := set(changes) - {f.name for f in fields(CarConfig)}:
         raise ValueError(f"section 'car' of {path}: unknown keys {sorted(unknown)}")
     return replace(sim, car=replace(sim.car, **changes))

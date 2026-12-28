@@ -34,7 +34,7 @@ from src.car.link import (NO_THROTTLE, CarBusyError, CarLink, LinkConfig, load_l
 from src.car.start_power import small_floor
 from src.car.session import LiveWindow, drive
 from src.control.lane_driver import LaneDriver
-from src.core.config import MY_CAR, CarConfig, as_real_car, load_config, settings_files
+from src.core.config import as_real_car, load_config
 from src.core.types import WHEEL_STRAIGHT
 from src.recorder.run_recorder import RunRecorder, new_run_folder
 from src.sim.simulator import Simulator
@@ -93,8 +93,8 @@ START_TO_FULL = 16           # from motor_start_byte to full_speed_byte
 
 
 def hold(link: CarLink, wheel: float, speed: float, seconds: float) -> None:
-    end = time.perf_counter() + seconds
-    while time.perf_counter() < end:
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
         link.send(wheel, speed)
         time.sleep(0.05)
 
@@ -193,10 +193,10 @@ def ask_one_of(ask: Callable[[str], str], question: str, answers: tuple[str, ...
 
 def wait_for_new_picture(stream: CameraStream) -> float | None:
     """Seconds until a picture taken from now on arrives, or None if the video is gone."""
-    start_s = time.perf_counter()
+    start_s = time.monotonic()
     try:
         while True:
-            time_s, _ = stream.read(max(0.0, start_s + LOST_S - time.perf_counter()))
+            time_s, _ = stream.read(max(0.0, start_s + LOST_S - time.monotonic()))
             if time_s > start_s:
                 return time_s - start_s
     except VideoLostError:
@@ -223,10 +223,10 @@ def watch_motion(link: CarLink, stream: CameraStream, speed: float,
                  seconds: float) -> tuple[list[tuple[float, float]], float]:
     """Hold a speed. Returns (time, how much the picture changed) per frame, and the start time."""
     previous = small_floor(stream.read()[1])
-    start_s = time.perf_counter()
+    start_s = time.monotonic()
     link.send(WHEEL_STRAIGHT, speed)
     changes = []
-    while time.perf_counter() < start_s + seconds:
+    while time.monotonic() < start_s + seconds:
         time_s, frame = stream.read()
         link.send(WHEEL_STRAIGHT, speed)
         current = small_floor(frame)
@@ -311,8 +311,7 @@ def main() -> None:
         if args.what == "latency":
             report_latency(measure_latency(link, stream, args.speed))
             return
-        configs = settings_files((SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG, RECOVERY_CONFIG))
-        print(which_car(sim.car, config))
+        configs = (SIM_CONFIG, LINK_CONFIG, DRIVER_CONFIG, RACE_CONFIG, RECOVERY_CONFIG)
         with RunRecorder(new_run_folder(), config.fps, configs) as recorder:
             cuts = drive(stream, link, LiveWindow("Car"), recorder,
                          make_driver if by_camera else None, config.video_timeout_s, config.resume_s)
@@ -325,14 +324,6 @@ def main() -> None:
             print(f"{recorder.dropped} frames were not saved: the disk was too slow")
         if recorder.error:
             print(f"recording failed: {recorder.error}")
-
-
-def which_car(car: CarConfig, link: LinkConfig) -> str:
-    measured = Path(LINK_CONFIG).with_name(MY_CAR).exists()
-    source = "measured by tools.calibrate" if measured else f"from {LINK_CONFIG}"
-    return (f"This car: {car.max_speed_cm_s:.0f} cm/s at 100%, wheels {car.max_steer_left_deg:.0f} degrees "
-            f"to the left and {car.max_steer_right_deg:.0f} to the right, straight at byte "
-            f"{link.steer_center_byte} ({source})")
 
 
 def report_latency(delays_s: list[float]) -> None:

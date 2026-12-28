@@ -10,7 +10,7 @@ from collections.abc import Callable
 
 
 class LapClock:
-    def __init__(self, lap_cm: float | None, clock: Callable[[], float] = time.perf_counter) -> None:
+    def __init__(self, lap_cm: float | None, clock: Callable[[], float] = time.monotonic) -> None:
         """lap_cm: length of one lap, or None to count laps only by mark()."""
         self._lap_cm, self._clock = lap_cm, clock
         self._start_s: float | None = None

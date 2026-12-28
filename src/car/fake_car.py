@@ -35,7 +35,7 @@ class FakeCar:
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self._socket.bind((config.ip, config.port))
         self._socket.setblocking(False)
-        self._next_s = time.perf_counter()
+        self._next_s = time.monotonic()
         self.packets = 0
         self.lane_exits = 0
 
@@ -47,8 +47,8 @@ class FakeCar:
         return self._socket.fileno() >= 0
 
     def read(self) -> tuple[bool, np.ndarray]:
-        time.sleep(max(0.0, self._next_s - time.perf_counter()))
-        self._next_s = max(self._next_s + 1 / self.sim.fps(), time.perf_counter())
+        time.sleep(max(0.0, self._next_s - time.monotonic()))
+        self._next_s = max(self._next_s + 1 / self.sim.fps(), time.monotonic())
         for command in self._receive():
             self.packets += 1
             self.sim.send(*command)

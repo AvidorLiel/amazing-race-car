@@ -4,13 +4,11 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-import src.core.config
 from src.core.config import load_config
 from src.sim.late_video import lose_parts
 from src.sim.track import load_track
 
 ROOT = Path(__file__).resolve().parents[1]
-src.core.config.MY_CAR = "my_car_of_the_tests.yaml"      # not the one that was measured on this computer
 
 
 def damage(frame, seed=1):

@@ -4,13 +4,12 @@ import socket
 import sys
 import time
 from dataclasses import replace
-from types import SimpleNamespace
 
 import cv2
 import numpy as np
 import pytest
 
-from src.car import session, start_power
+from src.car import start_power
 from src.car.broken_picture import is_broken
 from src.car.camera_stream import (CameraStream, VideoLostError, open_car_video,
                                    set_ffmpeg_option)
@@ -66,7 +65,7 @@ def test_packets_match_the_course_starter_code(config):
                                        ((0x20, 0x80), (0, 0)), ((0xE0, 0x80), (100, 0))):
         expected = bytearray.fromhex("ca47d5000000000066808080000080 99")
         expected[9], expected[10], expected[14] = steer, throttle, steer ^ throttle ^ 0x80
-        assert build_packet(replace(config, steer_center_byte=128), *command) == bytes(expected)
+        assert build_packet(config, *command) == bytes(expected)
 
 
 def test_every_speed_sends_enough_power_to_move(config):
@@ -439,27 +438,6 @@ def test_camera_drives_only_after_go_and_space_stops_it(rig, tmp_path):
     assert fake.sim.ground_truth().progress_cm > 50
     assert fake.lane_exits == 0
     assert fake.sim.ground_truth().speed_cm_s < 1
-
-
-def test_the_command_leaves_before_anything_is_drawn(rig, tmp_path, monkeypatch):
-    """While we draw, the car drives on with the old command."""
-    order, send = [], CarLink.send
-    monkeypatch.setattr(session, "is_broken", lambda frame: order.append("picture") or False)
-    monkeypatch.setattr(session, "draw_lane", lambda image, *_: order.append("draw") or image)
-    monkeypatch.setattr(CarLink, "send", lambda link, *command: order.append("send") or send(link, *command))
-    run(rig, tmp_path, ScriptedWindow({3: "g"}, 12), True)
-    assert order.count("draw") >= 10
-    assert "picture draw" not in " ".join(order)
-
-
-def test_windows_is_asked_to_end_short_waits_on_time(monkeypatch):
-    """It rounds every wait up to 15.6 ms, also the 1 ms in which the window looks for a key."""
-    asked = []
-    monkeypatch.setattr(session.sys, "platform", "win32")
-    monkeypatch.setattr(session.ctypes, "windll", SimpleNamespace(
-        winmm=SimpleNamespace(timeBeginPeriod=asked.append)), raising=False)
-    session.end_short_waits_on_time()
-    assert asked == [1]
 
 
 def test_driving_by_keyboard(rig, tmp_path):

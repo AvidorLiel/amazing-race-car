@@ -30,8 +30,6 @@ EDGE_PX = 3                    # how far from the sure pixel that may be
 MIN_CONTRAST = 18              # gray levels. Less than this is camera noise
 DARKEST_SHEET = 40             # on a darker one, darkness would be mostly noise
 NOT_GLARE = 0.75               # share of the picture that is at most as bright as the board
-BESIDE_LINE_PX = (5, 20)       # from a line to the clean board beside it
-MIN_BESIDE_PX = 50
 GLARE = 1.3                    # brighter than that, times this, is cut off. Then the board beside a bright stripe
                                # is at most 0.23 dark: too little for a sure pixel at any distance
 
@@ -52,21 +50,10 @@ def find_ink(flat: np.ndarray, visible: np.ndarray, min_ink: float = MIN_INK,
     return cv2.dilate(sure.astype(np.uint8), reach) & (darkness > LOW_DARKNESS).astype(np.uint8)
 
 
-def without_glare(flat: np.ndarray, visible: np.ndarray) -> np.ndarray:
-    """Nothing is more than GLARE times as bright as the board."""
+def without_glare(flat: np.ndarray, visible: np.ndarray, most: float = GLARE) -> np.ndarray:
+    """Nothing is more than most times as bright as the board."""
     board = np.quantile(flat[::4, ::4][visible[::4, ::4]], NOT_GLARE, axis=0)
-    return np.minimum(flat, GLARE * board).astype(np.uint8)
-
-
-def board_color(flat: np.ndarray, visible: np.ndarray, ink: np.ndarray) -> np.ndarray:
-    """The board is what the lines are drawn on: the usual color a little beside them. Most of the picture
-    may be the floor of the room."""
-    near, too_near = (cv2.dilate(ink, np.ones((2 * reach + 1, 2 * reach + 1), np.uint8)) > 0
-                      for reach in (BESIDE_LINE_PX[1], BESIDE_LINE_PX[0]))
-    beside = (near & ~too_near & visible)[::3, ::3]
-    if beside.sum() < MIN_BESIDE_PX:
-        return np.full(3, 255.0)
-    return np.median(flat[::3, ::3][beside], axis=0)
+    return np.minimum(flat, most * board).astype(np.uint8)
 
 
 def _without_lines(gray: np.ndarray, visible: np.ndarray, light_lines: bool) -> np.ndarray:

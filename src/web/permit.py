@@ -18,7 +18,7 @@ HEARTBEAT_S = 1.0  # the page that pressed GO must be heard from at least this o
 
 
 class DrivePermit:
-    def __init__(self, clock: Callable[[], float] = time.perf_counter) -> None:
+    def __init__(self, clock: Callable[[], float] = time.monotonic) -> None:
         self._clock = clock
         self._lock = threading.Lock()
         self._count = 0
